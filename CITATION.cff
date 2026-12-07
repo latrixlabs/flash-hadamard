@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use flash-hadamard, please cite it as below."
+title: "flash-hadamard: Hadamard transforms with fused quantization for LLM inference"
+version: "0.5.0"
+date-released: "2026-12-07"
+license: "Apache-2.0"
+repository-code: "https://github.com/latrixlabs/flash-hadamard"
+url: "https://docs.latrixlabs.com/flash-hadamard/"
+authors:
+  - family-names: "Kültür"
+    given-names: "Hamza Yiğit"
+    email: "hamzayigitkltr@gmail.com"
+    affiliation: "LatrixLabs"
+keywords:
+  - cuda
+  - hadamard-transform
+  - quantization
+  - fp8
+  - mxfp4
+  - nvfp4
+  - llm-inference
+  - hopper
+  - blackwell
+  - ada-lovelace
+  - ampere

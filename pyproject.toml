@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "packaging"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flash-hadamard"
+version = "0.5.0"
+description = "Hadamard transforms with fused FP8, MXFP4 and NVFP4 quantization for PyTorch and C++/CUDA"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [
+    { name = "Hamza Yiğit Kültür", email = "hamzayigitkltr@gmail.com" },
+]
+keywords = ["cuda", "ampere", "a100", "ada", "rtx4090", "l40s", "hopper", "h100", "h200", "blackwell", "rtx5090", "b200", "b300", "gb10", "hadamard", "fp8", "mxfp4", "nvfp4", "deepgemm", "llm", "quantization", "pytorch"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = ["numpy>=1.24", "torch>=2.4"]
+
+[project.urls]
+Homepage = "https://github.com/latrixlabs/flash-hadamard"
+Documentation = "https://docs.latrixlabs.com/flash-hadamard/"
+Repository = "https://github.com/latrixlabs/flash-hadamard"
+Issues = "https://github.com/latrixlabs/flash-hadamard/issues"
+Changelog = "https://github.com/latrixlabs/flash-hadamard/blob/main/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+include = ["flash_hadamard*"]
+
+[tool.setuptools.package-data]
+flash_hadamard = ["catalog_data.json", "catalog_manifest.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

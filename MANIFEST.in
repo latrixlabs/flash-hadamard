@@ -1,0 +1,13 @@
+include README.md
+include CHANGELOG.md
+include CITATION.cff
+include LICENSE
+include pyproject.toml
+include setup.py
+include cpp/CMakeLists.txt
+recursive-include cpp/include *.h *.hpp *.cuh
+recursive-include cpp/flash_hadamard *.cu *.cuh *.cpp *.h *.hpp
+recursive-include cpp/tests *.cu *.cpp *.h
+recursive-include cpp/micro_benchmarks *.cu *.cpp *.h
+recursive-include flash_hadamard *.json
+global-exclude *.pyc __pycache__ *.so *.o *.a

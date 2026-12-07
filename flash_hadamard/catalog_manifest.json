@@ -1,0 +1,674 @@
+{
+  "schema_version": 1,
+  "resolution_orders": {
+    "dao": [
+      28,
+      40,
+      20,
+      12
+    ],
+    "quarot": [
+      172,
+      156,
+      140,
+      108,
+      60,
+      52,
+      36,
+      28,
+      40,
+      20,
+      12
+    ],
+    "quip": [
+      172,
+      156,
+      140,
+      124,
+      116,
+      108,
+      60,
+      52,
+      36,
+      28,
+      20,
+      12
+    ],
+    "compressed_tensors": [
+      256,
+      252,
+      248,
+      244,
+      240,
+      236,
+      232,
+      228,
+      224,
+      220,
+      216,
+      212,
+      208,
+      204,
+      200,
+      196,
+      192,
+      188,
+      184,
+      180,
+      176,
+      172,
+      168,
+      164,
+      160,
+      156,
+      152,
+      148,
+      144,
+      140,
+      136,
+      132,
+      128,
+      124,
+      120,
+      116,
+      112,
+      108,
+      104,
+      100,
+      96,
+      92,
+      88,
+      84,
+      80,
+      76,
+      72,
+      68,
+      64,
+      60,
+      56,
+      52,
+      48,
+      44,
+      40,
+      36,
+      32,
+      28,
+      24,
+      20,
+      16,
+      12,
+      8,
+      4,
+      2,
+      1
+    ]
+  },
+  "families": {
+    "dao": {
+      "12": {
+        "q": 12,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "862ec4fbae3ba2a8"
+      },
+      "20": {
+        "q": 20,
+        "is_symmetric": false,
+        "asymmetric_pairs": 150,
+        "sha256": "9fb6a69379ab64f7"
+      },
+      "28": {
+        "q": 28,
+        "is_symmetric": false,
+        "asymmetric_pairs": 294,
+        "sha256": "43bce2e98e9fcf6e"
+      },
+      "40": {
+        "q": 40,
+        "is_symmetric": false,
+        "asymmetric_pairs": 760,
+        "sha256": "b36c95bcae918f98"
+      }
+    },
+    "quarot": {
+      "12": {
+        "q": 12,
+        "is_symmetric": false,
+        "asymmetric_pairs": 66,
+        "sha256": "67507aecbe2abee5"
+      },
+      "20": {
+        "q": 20,
+        "is_symmetric": false,
+        "asymmetric_pairs": 190,
+        "sha256": "f54960fecf1ccf70"
+      },
+      "28": {
+        "q": 28,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "a6cb994c78f9acd4"
+      },
+      "36": {
+        "q": 36,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "d674d8240e6b622b"
+      },
+      "40": {
+        "q": 40,
+        "is_symmetric": false,
+        "asymmetric_pairs": 760,
+        "sha256": "b36c95bcae918f98"
+      },
+      "52": {
+        "q": 52,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1014,
+        "sha256": "9ee082772819b105"
+      },
+      "60": {
+        "q": 60,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1770,
+        "sha256": "091e76fba0aef583"
+      },
+      "108": {
+        "q": 108,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5778,
+        "sha256": "690a34c6c9ed2f0e"
+      },
+      "140": {
+        "q": 140,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9730,
+        "sha256": "b9ff01506ffe4db5"
+      },
+      "156": {
+        "q": 156,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9126,
+        "sha256": "99a1b852ce559ffd"
+      },
+      "172": {
+        "q": 172,
+        "is_symmetric": false,
+        "asymmetric_pairs": 11094,
+        "sha256": "378ef12c7cc31f3e"
+      }
+    },
+    "quip": {
+      "12": {
+        "q": 12,
+        "is_symmetric": false,
+        "asymmetric_pairs": 66,
+        "sha256": "67507aecbe2abee5"
+      },
+      "20": {
+        "q": 20,
+        "is_symmetric": false,
+        "asymmetric_pairs": 190,
+        "sha256": "f54960fecf1ccf70"
+      },
+      "28": {
+        "q": 28,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "a6cb994c78f9acd4"
+      },
+      "36": {
+        "q": 36,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "d674d8240e6b622b"
+      },
+      "52": {
+        "q": 52,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1014,
+        "sha256": "9ee082772819b105"
+      },
+      "60": {
+        "q": 60,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1770,
+        "sha256": "091e76fba0aef583"
+      },
+      "108": {
+        "q": 108,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5778,
+        "sha256": "690a34c6c9ed2f0e"
+      },
+      "116": {
+        "q": 116,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5046,
+        "sha256": "e35aecfbc1d95799"
+      },
+      "124": {
+        "q": 124,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5766,
+        "sha256": "9b41cf5242a1dd12"
+      },
+      "140": {
+        "q": 140,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9730,
+        "sha256": "b9ff01506ffe4db5"
+      },
+      "156": {
+        "q": 156,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9126,
+        "sha256": "99a1b852ce559ffd"
+      },
+      "172": {
+        "q": 172,
+        "is_symmetric": false,
+        "asymmetric_pairs": 11094,
+        "sha256": "378ef12c7cc31f3e"
+      }
+    },
+    "compressed_tensors": {
+      "1": {
+        "q": 1,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "4bf5122f344554c5"
+      },
+      "2": {
+        "q": 2,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "ae0c359ec39763b6"
+      },
+      "4": {
+        "q": 4,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "14edb060b895542e"
+      },
+      "8": {
+        "q": 8,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "7c99a8eda1a433af"
+      },
+      "12": {
+        "q": 12,
+        "is_symmetric": false,
+        "asymmetric_pairs": 66,
+        "sha256": "67507aecbe2abee5"
+      },
+      "16": {
+        "q": 16,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "4173cdf0377bf83a"
+      },
+      "20": {
+        "q": 20,
+        "is_symmetric": false,
+        "asymmetric_pairs": 92,
+        "sha256": "b134723561fd901a"
+      },
+      "24": {
+        "q": 24,
+        "is_symmetric": false,
+        "asymmetric_pairs": 276,
+        "sha256": "21a89d3de87390b9"
+      },
+      "28": {
+        "q": 28,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "a6cb994c78f9acd4"
+      },
+      "32": {
+        "q": 32,
+        "is_symmetric": false,
+        "asymmetric_pairs": 496,
+        "sha256": "dd1d9dce47e60f0c"
+      },
+      "36": {
+        "q": 36,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "d674d8240e6b622b"
+      },
+      "40": {
+        "q": 40,
+        "is_symmetric": false,
+        "asymmetric_pairs": 760,
+        "sha256": "b36c95bcae918f98"
+      },
+      "44": {
+        "q": 44,
+        "is_symmetric": false,
+        "asymmetric_pairs": 946,
+        "sha256": "401df984756a7d75"
+      },
+      "48": {
+        "q": 48,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1128,
+        "sha256": "ceac1b6c686623e7"
+      },
+      "52": {
+        "q": 52,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1014,
+        "sha256": "9ee082772819b105"
+      },
+      "56": {
+        "q": 56,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "91b67bf29afa3f63"
+      },
+      "60": {
+        "q": 60,
+        "is_symmetric": false,
+        "asymmetric_pairs": 1770,
+        "sha256": "091e76fba0aef583"
+      },
+      "64": {
+        "q": 64,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "4be469934f00a70b"
+      },
+      "68": {
+        "q": 68,
+        "is_symmetric": false,
+        "asymmetric_pairs": 2278,
+        "sha256": "17f1a2273987f2f6"
+      },
+      "72": {
+        "q": 72,
+        "is_symmetric": false,
+        "asymmetric_pairs": 2556,
+        "sha256": "bf122830f5b88590"
+      },
+      "76": {
+        "q": 76,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "60321a298d2526b7"
+      },
+      "80": {
+        "q": 80,
+        "is_symmetric": false,
+        "asymmetric_pairs": 3160,
+        "sha256": "b6174b0a84687d76"
+      },
+      "84": {
+        "q": 84,
+        "is_symmetric": false,
+        "asymmetric_pairs": 3486,
+        "sha256": "151d1690fb00c484"
+      },
+      "88": {
+        "q": 88,
+        "is_symmetric": false,
+        "asymmetric_pairs": 3784,
+        "sha256": "76bc2b9134605aff"
+      },
+      "92": {
+        "q": 92,
+        "is_symmetric": false,
+        "asymmetric_pairs": 3174,
+        "sha256": "970206e0ef7cc0fa"
+      },
+      "96": {
+        "q": 96,
+        "is_symmetric": false,
+        "asymmetric_pairs": 4512,
+        "sha256": "8a1c404581e4a075"
+      },
+      "100": {
+        "q": 100,
+        "is_symmetric": false,
+        "asymmetric_pairs": 3750,
+        "sha256": "ab05922ba23507b0"
+      },
+      "104": {
+        "q": 104,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5356,
+        "sha256": "68418e79661f4255"
+      },
+      "108": {
+        "q": 108,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5778,
+        "sha256": "690a34c6c9ed2f0e"
+      },
+      "112": {
+        "q": 112,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "ae8541e95835d7e9"
+      },
+      "116": {
+        "q": 116,
+        "is_symmetric": false,
+        "asymmetric_pairs": 5046,
+        "sha256": "e35aecfbc1d95799"
+      },
+      "120": {
+        "q": 120,
+        "is_symmetric": false,
+        "asymmetric_pairs": 7080,
+        "sha256": "1f1057916e8d84d3"
+      },
+      "124": {
+        "q": 124,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "3a737ee7def77ec4"
+      },
+      "128": {
+        "q": 128,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "6c75072bc838cd31"
+      },
+      "132": {
+        "q": 132,
+        "is_symmetric": false,
+        "asymmetric_pairs": 8646,
+        "sha256": "f8b62d1c7708cefe"
+      },
+      "136": {
+        "q": 136,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9112,
+        "sha256": "26d7cd82313cf87d"
+      },
+      "140": {
+        "q": 140,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9730,
+        "sha256": "b9ff01506ffe4db5"
+      },
+      "144": {
+        "q": 144,
+        "is_symmetric": false,
+        "asymmetric_pairs": 10224,
+        "sha256": "951ff3d10c7fe455"
+      },
+      "148": {
+        "q": 148,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "7f4a5762e56c69f5"
+      },
+      "152": {
+        "q": 152,
+        "is_symmetric": false,
+        "asymmetric_pairs": 11476,
+        "sha256": "bdd9f3ce7c60c2a6"
+      },
+      "156": {
+        "q": 156,
+        "is_symmetric": false,
+        "asymmetric_pairs": 9126,
+        "sha256": "99a1b852ce559ffd"
+      },
+      "160": {
+        "q": 160,
+        "is_symmetric": false,
+        "asymmetric_pairs": 12640,
+        "sha256": "fe4a4e7012bcf886"
+      },
+      "164": {
+        "q": 164,
+        "is_symmetric": false,
+        "asymmetric_pairs": 13366,
+        "sha256": "9c4f1781e9afd0f1"
+      },
+      "168": {
+        "q": 168,
+        "is_symmetric": false,
+        "asymmetric_pairs": 14028,
+        "sha256": "0075ab35c9438bbe"
+      },
+      "172": {
+        "q": 172,
+        "is_symmetric": false,
+        "asymmetric_pairs": 11094,
+        "sha256": "378ef12c7cc31f3e"
+      },
+      "176": {
+        "q": 176,
+        "is_symmetric": false,
+        "asymmetric_pairs": 15136,
+        "sha256": "cf69015e08f4ddd1"
+      },
+      "180": {
+        "q": 180,
+        "is_symmetric": false,
+        "asymmetric_pairs": 16110,
+        "sha256": "a5edeb82b8e088ed"
+      },
+      "184": {
+        "q": 184,
+        "is_symmetric": false,
+        "asymmetric_pairs": 12696,
+        "sha256": "80887dcde116c015"
+      },
+      "188": {
+        "q": 188,
+        "is_symmetric": false,
+        "asymmetric_pairs": 16074,
+        "sha256": "5fe236452dbe4735"
+      },
+      "192": {
+        "q": 192,
+        "is_symmetric": false,
+        "asymmetric_pairs": 18336,
+        "sha256": "93c7883aa0ece16c"
+      },
+      "196": {
+        "q": 196,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "41320beea5441d60"
+      },
+      "200": {
+        "q": 200,
+        "is_symmetric": false,
+        "asymmetric_pairs": 19900,
+        "sha256": "6e9c325c8e916f41"
+      },
+      "204": {
+        "q": 204,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "aef86d0b38445e0f"
+      },
+      "208": {
+        "q": 208,
+        "is_symmetric": false,
+        "asymmetric_pairs": 16224,
+        "sha256": "a749d4bce53ab362"
+      },
+      "212": {
+        "q": 212,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "d67a9fdcc2208eaa"
+      },
+      "216": {
+        "q": 216,
+        "is_symmetric": false,
+        "asymmetric_pairs": 23112,
+        "sha256": "c59dd8048d2f0b7c"
+      },
+      "220": {
+        "q": 220,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "ed2f2e6257318a62"
+      },
+      "224": {
+        "q": 224,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "d8937d17f19cff61"
+      },
+      "228": {
+        "q": 228,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "58273d24c808530f"
+      },
+      "232": {
+        "q": 232,
+        "is_symmetric": false,
+        "asymmetric_pairs": 20184,
+        "sha256": "695ca5c4fd4ba777"
+      },
+      "236": {
+        "q": 236,
+        "is_symmetric": false,
+        "asymmetric_pairs": 23246,
+        "sha256": "a455e7ed853291c8"
+      },
+      "240": {
+        "q": 240,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "f46ebc5c06550e35"
+      },
+      "244": {
+        "q": 244,
+        "is_symmetric": false,
+        "asymmetric_pairs": 22326,
+        "sha256": "d42722a396ea860c"
+      },
+      "248": {
+        "q": 248,
+        "is_symmetric": false,
+        "asymmetric_pairs": 23064,
+        "sha256": "a61b27349a8c5879"
+      },
+      "252": {
+        "q": 252,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "2e9624ad037a1e9c"
+      },
+      "256": {
+        "q": 256,
+        "is_symmetric": true,
+        "asymmetric_pairs": 0,
+        "sha256": "48e8331c828232b2"
+      }
+    }
+  }
+}

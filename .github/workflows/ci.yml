@@ -1,0 +1,84 @@
+name: flash-hadamard CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  docs-and-static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Build VitePress documentation (fails on dead links)
+        run: make -C docs html
+      - name: Verify catalog manifest integrity
+        run: python3 -c "import json; m = json.load(open('flash_hadamard/catalog_manifest.json')); d = json.load(open('flash_hadamard/catalog_data.json')); total = sum(len(v) for v in m['families'].values()); assert total == len(d) == 93"
+
+  gpu-multiarch-tests:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_GPU_CI == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ampere-sm80
+            runner: ampere-sm80
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: ampere-sm86
+            runner: ampere-sm86
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: ada-sm89
+            runner: ada-sm89
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: hopper-sm90a
+            runner: hopper-sm90a
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: blackwell-sm120a
+            runner: blackwell-sm120a
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: blackwell-sm121a
+            runner: blackwell-sm121a
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: blackwell-sm100a
+            runner: blackwell-sm100a
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+          - name: blackwell-sm103a
+            runner: blackwell-sm103a
+            archs: "80;86;89;90a;120a;121a;100a;103a"
+    runs-on: [self-hosted, linux, "${{ matrix.runner }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal 8-arch extension and enforce zero register spills
+        run: |
+          FLASH_HADAMARD_ARCHS="${{ matrix.archs }}" pip install --no-build-isolation --no-deps -e . -v 2>&1 | tee build.log
+          python3 scripts/audit_sm100_resources.py --log build.log --so $(ls flash_hadamard/_C*.so | head -n1)
+      - name: Run Python pytest suite and runnable examples
+        run: |
+          TORCHINDUCTOR_COMPILE_THREADS=1 pytest -v tests/
+          TORCHINDUCTOR_COMPILE_THREADS=1 python3 examples/01_quickstart_and_compile.py
+          python3 examples/02_quarot_and_swiglu_mxfp4.py
+          python3 examples/03_dao_compat_dropin.py
+          python3 examples/04_deepseek_v3_deepgemm_and_fp4.py
+          python3 examples/05_rope_moe_and_scaled_mm.py
+      - name: Build and run standalone C++20/CUDA CMake tests
+        run: |
+          cmake -S cpp -B build-cpp -DFLASH_HADAMARD_CUDA_ARCHS="${{ matrix.archs }}"
+          cmake --build build-cpp -j
+          ./build-cpp/flash_hadamard_cpp_tests
+      - name: Run the three compute-sanitizer tools
+        run: |
+          compute-sanitizer --tool memcheck --error-exitcode=1 ./build-cpp/flash_hadamard_cpp_tests
+          compute-sanitizer --tool synccheck --error-exitcode=1 ./build-cpp/flash_hadamard_cpp_tests
+          compute-sanitizer --tool racecheck --racecheck-report=hazard --error-exitcode=1 ./build-cpp/flash_hadamard_cpp_tests
+      - name: Verify universal wheel packaging
+        run: FLASH_HADAMARD_ARCHS="${{ matrix.archs }}" pip wheel --no-build-isolation --no-deps . -w dist/

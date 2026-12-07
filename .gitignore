@@ -1,0 +1,15 @@
+build/
+build-cpp*/
+dist/
+*.egg-info/
+*.so
+__pycache__/
+*.pyc
+.pytest_cache/
+*.ncu-rep
+*.nsys-rep
+docs/build/
+docs/node_modules/
+docs/.vitepress/cache/
+results/
+CLAUDE.local.md

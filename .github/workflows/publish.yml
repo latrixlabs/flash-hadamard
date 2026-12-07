@@ -1,0 +1,184 @@
+name: Build & publish wheels
+
+# Builds multi-architecture prebuilt wheels (x86_64 and aarch64) for CUDA 12 and CUDA 13
+# across supported PyTorch and Python versions, enforces the 0-register-spill audit on
+# every wheel, attaches all wheels + sdist + SHA256SUMS.txt to the GitHub Release, and
+# optionally publishes the sdist to PyPI via Trusted Publishing.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      create_release:
+        description: Attach built artifacts to a GitHub Release
+        type: boolean
+        default: false
+      publish_pypi:
+        description: Publish sdist to PyPI (requires Trusted Publisher configured)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  build-sdist:
+    if: github.repository == 'latrixlabs/flash-hadamard'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check that the tag matches pyproject.toml
+        if: github.ref_type == 'tag'
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)" = "$GITHUB_REF_NAME"
+      - name: Build source distribution (sdist)
+        run: |
+          python3 -m pip install --upgrade build
+          FLASH_HADAMARD_SKIP_CUDA_BUILD=1 python3 -m build --sdist --outdir dist/
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  build-wheels:
+    if: github.repository == 'latrixlabs/flash-hadamard'
+    needs: [build-sdist]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # CUDA 12 (nvcc 12.9.1 -> sm_80/86/89/90a/100a/120a/121a; sm_103a guarded out)
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.8",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.8",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
+          # CUDA 13 (nvcc 13.0.2 -> all 8 native archs: sm_80/86/89/90a/100a/103a/120a/121a)
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.14", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.14", arch: aarch64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+      - name: Fetch CUTLASS / CuTe headers (v4.6.1)
+        run: |
+          git clone --depth 1 --branch v4.6.1 https://github.com/NVIDIA/cutlass.git /tmp/cutlass
+      - name: Build and audit wheels (Python 3.10..3.13)
+        env:
+          CUDA_IMAGE: ${{ matrix.cuda_image }}
+          TORCH_VER: ${{ matrix.torch_ver }}
+          TORCH_INDEX: ${{ matrix.torch_index }}
+        run: |
+          mkdir -p dist
+          docker run --rm \
+            -v "$PWD:/work" \
+            -v "/tmp/cutlass/include:/cutlass/include:ro" \
+            -w /work \
+            -e TORCH_VER="$TORCH_VER" \
+            -e TORCH_INDEX="$TORCH_INDEX" \
+            "$CUDA_IMAGE" \
+            bash -lc '
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -qq
+              apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+              curl -LsSf https://astral.sh/uv/install.sh | sh
+              export PATH="$HOME/.local/bin:$PATH"
+              export LIBRARY_PATH="/usr/local/cuda/lib64/stubs:${LIBRARY_PATH:-}"
+              export CUTLASS_INCLUDE_DIR="/cutlass/include"
+              export FLASH_HADAMARD_FORCE_BUILD=1
+              export FLASH_HADAMARD_ARCHS="80;86;89;90a;120a;121a;100a;103a"
+              export FLASH_HADAMARD_NVCC_THREADS=4
+              export MAX_JOBS=4
+
+              for py in 3.10 3.11 3.12 3.13; do
+                echo "=== Building wheel for Python ${py} / PyTorch ${TORCH_VER} (${TORCH_INDEX}) ==="
+                rm -rf build /tmp/venv /tmp/raw_dist /tmp/audit_so
+                mkdir -p /tmp/raw_dist /tmp/audit_so
+                uv venv --seed /tmp/venv --python "${py}"
+                uv pip install --python /tmp/venv/bin/python \
+                  "torch==${TORCH_VER}.*" \
+                  --index-url "https://download.pytorch.org/whl/${TORCH_INDEX}"
+                uv pip install --python /tmp/venv/bin/python setuptools wheel packaging
+
+                /tmp/venv/bin/python -m pip wheel --no-build-isolation --no-deps . \
+                  -w /tmp/raw_dist -v
+                # Emit canonical +cuXtorchYcxx11abiZ release wheel matching CachedWheelsCommand
+                /tmp/venv/bin/python -c "import glob, setup, sys, torch; print(setup.retag_wheel_for_release(sorted(glob.glob(sys.argv[1]))[-1], sys.argv[2], torch))" "/tmp/raw_dist/flash_hadamard-*.whl" /work/dist
+                # Audit the actual compiled _C*.so inside the freshly built wheel (0 spills across all archs)
+                /tmp/venv/bin/python -c "import glob, sys, zipfile; whl = sorted(glob.glob(sys.argv[1]))[-1]; zf = zipfile.ZipFile(whl); [zf.extract(n, sys.argv[2]) for n in zf.namelist() if n.startswith(\"flash_hadamard/_C\") and n.endswith(\".so\")]; zf.close()" "/work/dist/flash_hadamard-*-cp${py//./}-*.whl" /tmp/audit_so
+                /tmp/venv/bin/python scripts/audit_sm100_resources.py --so /tmp/audit_so/flash_hadamard/_C*.so
+
+                rm -rf build /tmp/venv /tmp/raw_dist /tmp/audit_so
+              done
+              chmod -R a+rX /work/dist
+              ls -lh /work/dist
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.cuda_tag }}-torch${{ matrix.torch_ver }}-${{ matrix.arch }}
+          path: dist/*.whl
+          if-no-files-found: error
+
+  release:
+    if: github.repository == 'latrixlabs/flash-hadamard' && (github.ref_type == 'tag' || inputs.create_release == true)
+    needs: [build-sdist, build-wheels]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          sha256sum flash_hadamard-* > SHA256SUMS.txt
+          ls -lh
+          cat SHA256SUMS.txt
+      - name: Publish GitHub Release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: false
+          files: release-assets/*
+
+  publish-pypi:
+    if: github.repository == 'latrixlabs/flash-hadamard' && (inputs.publish_pypi == true || (github.ref_type == 'tag' && vars.ENABLE_PYPI_PUBLISH == 'true'))
+    needs: [build-sdist, release]
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/flash-hadamard
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sdist
+          path: dist
+      - name: Publish sdist to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist

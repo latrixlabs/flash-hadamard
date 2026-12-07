@@ -1,0 +1,61 @@
+name: Publish documentation
+
+# Publishes the versioned site to the gh-pages branch (layout: docs/.vitepress/versions.ts).
+#   push to main       -> dev/
+#   release tag vX.Y.Z -> vX.Y/, and the site root when X.Y is the newest release line
+#   manual run         -> either of the above from the selected branch or tag
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Publish the selected ref as a release (vX.Y/ and the root) or as dev/
+        type: choice
+        options: [release, dev]
+        default: release
+
+permissions:
+  contents: write
+
+# Every run rewrites versions.json, so runs never overlap.
+concurrency:
+  group: docs-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'latrixlabs/flash-hadamard'
+    runs-on: ubuntu-latest
+    env:
+      CHANNEL: ${{ inputs.channel || (github.ref_type == 'tag' && 'release' || 'dev') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Check that the tag matches pyproject.toml
+        if: github.ref_type == 'tag'
+        run: test "v$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)" = "$GITHUB_REF_NAME"
+      - name: Check out the published site
+        run: |
+          if git fetch --depth=1 origin gh-pages:gh-pages; then
+            git worktree add site gh-pages
+          else
+            git worktree add --orphan -b gh-pages site
+          fi
+      - name: Build and place this version
+        run: |
+          npm --prefix docs ci
+          node docs/scripts/publish.mjs "$CHANNEL" --site site
+      - name: Push to gh-pages
+        working-directory: site
+        run: |
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "docs: publish $CHANNEL from ${GITHUB_SHA::7}"
+          git push origin gh-pages
