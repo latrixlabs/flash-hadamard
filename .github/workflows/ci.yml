@@ -52,41 +52,74 @@ jobs:
       - name: Verify catalog manifest integrity
         run: python3 -c "import json; m = json.load(open('flash_hadamard/catalog_manifest.json')); d = json.load(open('flash_hadamard/catalog_data.json')); total = sum(len(v) for v in m['families'].values()); assert total == len(d) == 93"
 
+  gpu-matrix:
+    name: Select GPU runners
+    # Self-hosted runners: only when switched on (ENABLE_SELF_HOSTED_GPU_CI, or a manual run), only
+    # those listed in GPU_RUNNERS, and never for pull requests from forks. A maintainer tests a
+    # fork's change after review with a manual run and the sha input.
+    if: >-
+      (github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_GPU_CI == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      count: ${{ steps.select.outputs.count }}
+    steps:
+      - name: Keep the GPU entries whose runner label is listed in GPU_RUNNERS
+        id: select
+        shell: bash
+        env:
+          # Repository variable: JSON array of the runner labels that have a registered runner,
+          # for example ["ampere-sm86"]. Unset or empty: no GPU job is queued.
+          GPU_RUNNERS: ${{ vars.GPU_RUNNERS }}
+          # Every supported GPU. `runner` is the label of its self-hosted runner.
+          ALL_GPUS: |
+            [
+              {"name": "ampere-sm80",      "runner": "ampere-sm80",      "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "ampere-sm86",      "runner": "ampere-sm86",      "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "ada-sm89",         "runner": "ada-sm89",         "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "hopper-sm90a",     "runner": "hopper-sm90a",     "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "blackwell-sm120a", "runner": "blackwell-sm120a", "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "blackwell-sm121a", "runner": "blackwell-sm121a", "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "blackwell-sm100a", "runner": "blackwell-sm100a", "archs": "80;86;89;90a;120a;121a;100a;103a"},
+              {"name": "blackwell-sm103a", "runner": "blackwell-sm103a", "archs": "80;86;89;90a;120a;121a;100a;103a"}
+            ]
+        run: |
+          available='[]'
+          if [[ -n ${GPU_RUNNERS//[[:space:]]/} ]]; then
+            if ! available=$(jq -ec 'if type == "array" and all(.[]; type == "string") then . else error("not an array of strings") end' <<<"$GPU_RUNNERS"); then
+              echo "::error::The GPU_RUNNERS repository variable must be a JSON array of runner labels, for example [\"ampere-sm86\"]"
+              exit 1
+            fi
+          fi
+          unknown=$(jq -nc --argjson all "$ALL_GPUS" --argjson available "$available" '$available - [$all[].runner]')
+          if [[ $unknown != '[]' ]]; then
+            echo "::warning::GPU_RUNNERS lists labels that have no entry in ci.yml: $unknown"
+          fi
+          matrix=$(jq -nc --argjson all "$ALL_GPUS" --argjson available "$available" '{include: [$all[] | select(.runner | IN($available[]))]}')
+          count=$(jq -r '.include | length' <<<"$matrix")
+          if [[ $count == 0 ]]; then
+            echo "::notice::No runner label is listed in the GPU_RUNNERS repository variable; the GPU tests are skipped"
+          else
+            echo "GPU runners: $(jq -r '[.include[].runner] | join(", ")' <<<"$matrix") ($count of $(jq length <<<"$ALL_GPUS"))"
+          fi
+          {
+            echo "matrix=$matrix"
+            echo "count=$count"
+          } >> "$GITHUB_OUTPUT"
+
   gpu-multiarch-tests:
     name: GPU tests (${{ matrix.name }})
-    # Self-hosted runners: only when enabled, and never for pull requests from forks. A maintainer
-    # tests a fork's change after review with a manual run and the sha input.
+    needs: gpu-matrix
     if: >-
+      needs.gpu-matrix.outputs.count != '0' &&
       (github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_GPU_CI == 'true') &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: ampere-sm80
-            runner: ampere-sm80
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: ampere-sm86
-            runner: ampere-sm86
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: ada-sm89
-            runner: ada-sm89
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: hopper-sm90a
-            runner: hopper-sm90a
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: blackwell-sm120a
-            runner: blackwell-sm120a
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: blackwell-sm121a
-            runner: blackwell-sm121a
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: blackwell-sm100a
-            runner: blackwell-sm100a
-            archs: "80;86;89;90a;120a;121a;100a;103a"
-          - name: blackwell-sm103a
-            runner: blackwell-sm103a
-            archs: "80;86;89;90a;120a;121a;100a;103a"
+      matrix: ${{ fromJSON(needs.gpu-matrix.outputs.matrix) }}
     runs-on: [self-hosted, linux, "${{ matrix.runner }}"]
     steps:
       - name: Check the sha input
@@ -103,8 +136,10 @@ jobs:
           ref: ${{ inputs.sha }}
           persist-credentials: false
       - name: Build universal 8-arch extension and enforce zero register spills
+        env:
+          FLASH_HADAMARD_ARCHS: ${{ matrix.archs }}
         run: |
-          FLASH_HADAMARD_ARCHS="${{ matrix.archs }}" pip install --no-build-isolation --no-deps -e . -v 2>&1 | tee build.log
+          pip install --no-build-isolation --no-deps -e . -v 2>&1 | tee build.log
           python3 scripts/audit_sm100_resources.py --log build.log --so $(ls flash_hadamard/_C*.so | head -n1)
       - name: Run Python pytest suite and runnable examples
         run: |
@@ -115,8 +150,10 @@ jobs:
           python3 examples/04_deepseek_v3_deepgemm_and_fp4.py
           python3 examples/05_rope_moe_and_scaled_mm.py
       - name: Build and run standalone C++20/CUDA CMake tests
+        env:
+          ARCHS: ${{ matrix.archs }}
         run: |
-          cmake -S cpp -B build-cpp -DFLASH_HADAMARD_CUDA_ARCHS="${{ matrix.archs }}"
+          cmake -S cpp -B build-cpp -DFLASH_HADAMARD_CUDA_ARCHS="$ARCHS"
           cmake --build build-cpp -j
           ./build-cpp/flash_hadamard_cpp_tests
       - name: Run the three compute-sanitizer tools
@@ -125,4 +162,6 @@ jobs:
           compute-sanitizer --tool synccheck --error-exitcode=1 ./build-cpp/flash_hadamard_cpp_tests
           compute-sanitizer --tool racecheck --racecheck-report=hazard --error-exitcode=1 ./build-cpp/flash_hadamard_cpp_tests
       - name: Verify universal wheel packaging
-        run: FLASH_HADAMARD_ARCHS="${{ matrix.archs }}" pip wheel --no-build-isolation --no-deps . -w dist/
+        env:
+          FLASH_HADAMARD_ARCHS: ${{ matrix.archs }}
+        run: pip wheel --no-build-isolation --no-deps . -w dist/
