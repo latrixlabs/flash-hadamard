@@ -1,0 +1,18 @@
+self-hosted-runner:
+  # Labels of the self-hosted GPU runners used by ci.yml, one per architecture.
+  labels:
+    - ampere-sm80
+    - ampere-sm86
+    - ada-sm89
+    - hopper-sm90a
+    - blackwell-sm120a
+    - blackwell-sm121a
+    - blackwell-sm100a
+    - blackwell-sm103a
+paths:
+  .github/workflows/ci.yml:
+    ignore:
+      # `--so $(ls flash_hadamard/_C*.so | head -n1)` picks the one extension the build wrote;
+      # the path has no spaces. The command is kept identical to the one in AGENTS.md.
+      - 'SC2012:'
+      - 'SC2046:'
