@@ -43,6 +43,7 @@ C++20 / CUDA kernels behind a descriptor ABI, shipped as a PyTorch extension and
 | Documentation build | `make -C docs html` (Node.js 20+, fails on dead links) |
 | Documentation dev server | `make -C docs dev` |
 | Versioned documentation tree | `make -C docs publish` and `make -C docs publish CHANNEL=dev` |
+| Workflow lint | `docker run --rm -v "$PWD":/repo:ro -w /repo rhysd/actionlint:1.7.12` and `docker run --rm -v "$PWD":/repo:ro ghcr.io/zizmorcore/zizmor:1.33.1 --offline /repo/.github/workflows` |
 | README buttons and chart | `python3 scripts/generate_readme_assets.py --fonts <geist-font dir>` |
 | README banner | `python3 scripts/generate_banner.py --fonts <geist-font dir> --wordmark <latrixlabs-wordmark.svg>` |
 
@@ -132,7 +133,7 @@ VitePress site in `docs/`, published at `docs.latrixlabs.com/flash-hadamard`. Pa
 - `docs/.vitepress/sections.ts` is the only place that lists pages. The sidebar, the section index on the home page and the cards on parent pages are generated from it, so a new page is added there and nowhere else.
 - Charts are the `BenchChart` and `RankChart` components fed from `docs/.vitepress/theme/data/benchmarks.ts`. Their numbers must equal the tables on the same page.
 - A component used inside a Markdown page needs a text form in `docs/.vitepress/theme/markdown.ts`, which the "Copy page" button uses.
-- Versions: the site root is the latest release, `vX.Y/` a copy per release line, `dev/` the main branch. See "Documentation Versions" in `CONTRIBUTING.md` before changing `config.mts`, `versions.ts` or `docs/scripts/publish.mjs`.
+- Versions: the site root is the latest release, `vX.Y/` a copy per release line, `dev/` the main branch. See "Documentation Versions" in `CONTRIBUTING.md` before changing `config.mts`, `versions.ts`, `docs/scripts/publish.mjs` or `docs/scripts/push-gh-pages.sh`.
 - Repository links point to `github.com/latrixlabs/flash-hadamard`.
 
 Writing:
@@ -182,8 +183,10 @@ Design:
 | Examples | `examples/` | Run in CI as end-to-end checks |
 | Comparison results | `benchmarks/fair_3way/` | Raw `fair_3way.py` output per GPU; source of the README chart |
 
-`.github/workflows/ci.yml` has two jobs. The first runs on a hosted runner: it builds the documentation and checks the catalog. The second runs on a self-hosted runner per architecture: it builds all eight architectures, audits spills, runs `pytest`, the examples, the C++ tests and the three sanitizers, and builds the wheel.
-`.github/workflows/docs.yml` publishes the documentation and only runs in `latrixlabs/flash-hadamard`.
+`.github/workflows/ci.yml` has two jobs. The first runs on a hosted runner for every pull request: it builds the documentation and checks the catalog. The second runs on a self-hosted runner per architecture: it builds all eight architectures, audits spills, runs `pytest`, the examples, the C++ tests and the three sanitizers, and builds the wheel.
+The GPU job runs on pushes to `main`, on pull requests from branches of this repository and on manual runs, never on pull requests from forks. A fork's pull request gets the hosted checks only; after reviewing it, a maintainer runs the GPU tests with "Run workflow" on `main` and the reviewed head commit as `sha`.
+`.github/workflows/docs.yml` publishes the documentation and only runs in `latrixlabs/flash-hadamard`: `dev/` on pushes to `main` that change `docs/` or `pyproject.toml`, a release on a tag `vX.Y.Z`. A manual run publishes `dev/` unless `channel: release` is chosen with a release tag as the selected ref.
+Actions are pinned by commit SHA with the version in a comment. Changes to `.github/` must pass `actionlint` and `zizmor` (see Common Commands).
 
 CI runs `pytest` with `TORCHINDUCTOR_COMPILE_THREADS=1`.
 

@@ -35,6 +35,12 @@ compute-sanitizer --tool racecheck --racecheck-report=hazard --error-exitcode=1 
 make -C docs html
 ```
 
+## Continuous Integration
+
+- Every pull request runs the hosted checks: the documentation build and the catalog check.
+- The GPU tests (all eight architectures, `pytest`, examples, C++ tests, sanitizers, wheel) run on self-hosted runners. They start on pushes to `main` and on pull requests from branches of this repository, but not on pull requests from forks. For a fork's pull request, a maintainer reviews the change and then runs the GPU tests manually on the reviewed commit (*flash-hadamard CI* → *Run workflow* on `main`, with `sha` set to the pull request's head commit).
+- Actions in `.github/workflows/` are pinned by full commit SHA with the version in a comment. Run `actionlint` and `zizmor` on workflow changes (commands in `AGENTS.md`).
+
 ## Documentation Versions
 
 The published site keeps one copy of the documentation per release line, plus the main branch:
@@ -43,10 +49,11 @@ The published site keeps one copy of the documentation per release line, plus th
 |---|---|---|
 | `docs.latrixlabs.com/flash-hadamard/` | Latest release | Release tag of the newest line |
 | `docs.latrixlabs.com/flash-hadamard/v0.5/` | Release line 0.5 (patch releases replace it) | Release tag `v0.5.*` |
-| `docs.latrixlabs.com/flash-hadamard/dev/` | Main branch | Every push to `main` |
+| `docs.latrixlabs.com/flash-hadamard/dev/` | Main branch | Every push to `main` that changes `docs/` or `pyproject.toml` |
 
 - `.github/workflows/docs.yml` builds the right copy and commits it to the `gh-pages` branch. Tagging `vX.Y.Z` (matching `version` in `pyproject.toml`) is all a release needs.
-- To correct the documentation of a published release, run the workflow manually from the branch or tag that holds the fix, with `channel: release`. The version is read from that ref's `pyproject.toml`.
+- The build runs in a job without write access (`publish.mjs <channel> --out <dir>`). A second job places the result on `gh-pages` (`push-gh-pages.sh`, which runs `publish.mjs <channel> --site <dir> --from <dir>`) and pushes. If another publish pushed first, it places the copy again on the new tip, so concurrent publishes keep each other's changes.
+- A manual run publishes the selected ref to `dev/` by default. `channel: release` is only accepted when the selected ref is a release tag `vX.Y.Z`, and publishes that tag as the release; a run from a branch cannot replace the published release. To correct the documentation of a published release, release a patch version that holds the fix.
 - The version menu and the notice on older copies read `versions.json` from the site root at run time, so earlier copies list later releases without being rebuilt.
 - To try the versioned tree locally: `make -C docs publish` and `make -C docs publish CHANNEL=dev` write to `docs/build/site/flash-hadamard`; serve `docs/build/site` with a static server that resolves clean URLs (`npx serve docs/build/site`).
 
