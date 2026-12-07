@@ -185,6 +185,7 @@ Design:
 
 `.github/workflows/ci.yml` has two jobs. The first runs on a hosted runner for every pull request: it builds the documentation and checks the catalog. The second runs on a self-hosted runner per architecture: it builds all eight architectures, audits spills, runs `pytest`, the examples, the C++ tests and the three sanitizers, and builds the wheel.
 The GPU job runs on pushes to `main`, on pull requests from branches of this repository and on manual runs, never on pull requests from forks. A fork's pull request gets the hosted checks only; after reviewing it, a maintainer runs the GPU tests with "Run workflow" on `main` and the reviewed head commit as `sha`.
+Two repository variables control it: pushes and pull requests reach it only while `ENABLE_SELF_HOSTED_GPU_CI` is `true` (manual runs always), and it runs only on the runner labels listed in `GPU_RUNNERS`, a JSON array such as `["ampere-sm86"]`; with the switch off or no listed label, no GPU job is queued.
 `.github/workflows/docs.yml` publishes the documentation and only runs in `latrixlabs/flash-hadamard`: `dev/` on pushes to `main` that change `docs/` or `pyproject.toml`, a release on a tag `vX.Y.Z`. A manual run publishes `dev/` unless `channel: release` is chosen with a release tag as the selected ref.
 Actions are pinned by commit SHA with the version in a comment. Changes to `.github/` must pass `actionlint` and `zizmor` (see Common Commands).
 

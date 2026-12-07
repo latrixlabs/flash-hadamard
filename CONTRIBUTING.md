@@ -38,7 +38,7 @@ make -C docs html
 ## Continuous Integration
 
 - Every pull request runs the hosted checks: the documentation build and the catalog check.
-- The GPU tests (all eight architectures, `pytest`, examples, C++ tests, sanitizers, wheel) run on self-hosted runners. They start on pushes to `main` and on pull requests from branches of this repository, but not on pull requests from forks. For a fork's pull request, a maintainer reviews the change and then runs the GPU tests manually on the reviewed commit (*flash-hadamard CI* → *Run workflow* on `main`, with `sha` set to the pull request's head commit).
+- The GPU tests (all eight architectures, `pytest`, examples, C++ tests, sanitizers, wheel) run on self-hosted runners, only on those whose label is listed in the `GPU_RUNNERS` repository variable (a JSON array such as `["ampere-sm86"]`), and for pushes and pull requests only while the `ENABLE_SELF_HOSTED_GPU_CI` variable is `true`. They start on pushes to `main` and on pull requests from branches of this repository, but not on pull requests from forks. For a fork's pull request, a maintainer reviews the change and then runs the GPU tests manually on the reviewed commit (*flash-hadamard CI* → *Run workflow* on `main`, with `sha` set to the pull request's head commit).
 - Actions in `.github/workflows/` are pinned by full commit SHA with the version in a comment. Run `actionlint` and `zizmor` on workflow changes (commands in `AGENTS.md`).
 
 ## Documentation Versions
