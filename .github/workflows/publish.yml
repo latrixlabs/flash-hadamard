@@ -62,31 +62,31 @@ jobs:
       matrix:
         include:
           # CUDA 12 (nvcc 12.9.1 -> sm_80/86/89/90a/100a/120a/121a; sm_103a guarded out)
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.8",  arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.8",  arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.8",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.8",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu12, torch_index: cu129, cuda_image: "nvidia/cuda:12.9.1-devel-ubuntu22.04@sha256:bd4e2680a261c212f1e2fea241606f71497dc67a417f73175d794ec8212b5ba8", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
           # CUDA 13 (nvcc 13.0.2 -> all 8 native archs: sm_80/86/89/90a/100a/103a/120a/121a)
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.14", arch: x86_64,  runner: ubuntu-24.04 }
-          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04", torch_ver: "2.14", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.9",  arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.9",  arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.10", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.10", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.11", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.11", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.12", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.12", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.13", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.13", arch: aarch64, runner: ubuntu-24.04-arm }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.14", arch: x86_64,  runner: ubuntu-24.04 }
+          - { cuda_tag: cu13, torch_index: cu130, cuda_image: "nvidia/cuda:13.0.2-devel-ubuntu22.04@sha256:1c517d4fb96528c8999e14e6e6b16d7e2ff9ae8d194fd788d60fdc88e693e982", torch_ver: "2.14", arch: aarch64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read # check out the repository
@@ -99,13 +99,20 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
           df -h
       - name: Fetch CUTLASS / CuTe headers (v4.6.1)
+        env:
+          CUTLASS_COMMIT: e05f953a5b3d38adc240df2ff928e0421c2abba3 # tag v4.6.1
         run: |
-          git clone --depth 1 --branch v4.6.1 https://github.com/NVIDIA/cutlass.git /tmp/cutlass
+          git init -q /tmp/cutlass
+          git -C /tmp/cutlass fetch -q --depth 1 https://github.com/NVIDIA/cutlass.git "$CUTLASS_COMMIT"
+          git -C /tmp/cutlass checkout -q --detach FETCH_HEAD
       - name: Build and audit wheels (Python 3.10..3.13)
         env:
           CUDA_IMAGE: ${{ matrix.cuda_image }}
           TORCH_VER: ${{ matrix.torch_ver }}
           TORCH_INDEX: ${{ matrix.torch_index }}
+          PINNED_UV_VERSION: "0.13.13"
+          PINNED_UV_SHA256_X86_64: f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9
+          PINNED_UV_SHA256_AARCH64: 0fde2c32458c8679c6abfd391a99a3c313527d777859ac2331aa9882bff0aa9e
         run: |
           mkdir -p dist
           docker run --rm \
@@ -114,13 +121,25 @@ jobs:
             -w /work \
             -e TORCH_VER="$TORCH_VER" \
             -e TORCH_INDEX="$TORCH_INDEX" \
+            -e PINNED_UV_VERSION="$PINNED_UV_VERSION" \
+            -e PINNED_UV_SHA256_X86_64="$PINNED_UV_SHA256_X86_64" \
+            -e PINNED_UV_SHA256_AARCH64="$PINNED_UV_SHA256_AARCH64" \
             "$CUDA_IMAGE" \
             bash -lc '
               set -euo pipefail
               export DEBIAN_FRONTEND=noninteractive
               apt-get update -qq
               apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
-              curl -LsSf https://astral.sh/uv/install.sh | sh
+              case "$(uname -m)" in
+                x86_64) uv_sha256="$PINNED_UV_SHA256_X86_64" ;;
+                aarch64) uv_sha256="$PINNED_UV_SHA256_AARCH64" ;;
+                *) echo "no pinned uv for $(uname -m)" >&2; exit 1 ;;
+              esac
+              uv_tar="uv-$(uname -m)-unknown-linux-gnu.tar.gz"
+              curl -LsSf -o "/tmp/${uv_tar}" "https://github.com/astral-sh/uv/releases/download/${PINNED_UV_VERSION}/${uv_tar}"
+              echo "${uv_sha256}  /tmp/${uv_tar}" | sha256sum -c -
+              mkdir -p "$HOME/.local/bin"
+              tar -xzf "/tmp/${uv_tar}" -C "$HOME/.local/bin" --strip-components=1
               export PATH="$HOME/.local/bin:$PATH"
               export LIBRARY_PATH="/usr/local/cuda/lib64/stubs:${LIBRARY_PATH:-}"
               export CUTLASS_INCLUDE_DIR="/cutlass/include"
