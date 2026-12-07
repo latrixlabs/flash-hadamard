@@ -6,8 +6,16 @@
 //                                                   the site root if it is the newest line
 //   node scripts/publish.mjs dev --site <dir>       main-branch copy at dev/
 //
-// The version comes from pyproject.toml; --release X.Y.Z overrides it. <dir> is the
-// directory served at /flash-hadamard/ (a checkout of the gh-pages branch in CI).
+// The two halves can also run separately, as in CI:
+//
+//   node scripts/publish.mjs <channel> --out <dir>                build every copy the channel
+//                                                                 can need into <dir>, place nothing
+//   node scripts/publish.mjs <channel> --site <dir> --from <dir>  place copies built with --out,
+//                                                                 without building
+//
+// The version comes from pyproject.toml; --release X.Y.Z overrides it. With --from, it comes
+// from the build. <dir> after --site is the directory served at /flash-hadamard/ (a checkout
+// of the gh-pages branch in CI).
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -21,15 +29,28 @@ function fail(message) {
   process.exit(1)
 }
 
+const usage = 'usage: publish.mjs <release|dev> (--site <dir> [--from <dir>] | --out <dir>) [--release X.Y.Z]'
 const args = process.argv.slice(2)
 const channel = args[0]
 const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-if (channel !== 'release' && channel !== 'dev') fail('usage: publish.mjs <release|dev> --site <dir> [--release X.Y.Z]')
-if (!option('--site')) fail('--site <dir> is required')
-const site = resolve(option('--site'))
+if (channel !== 'release' && channel !== 'dev') fail(usage)
+const [siteArg, outArg, fromArg] = [option('--site'), option('--out'), option('--from')]
+if (!siteArg === !outArg || (fromArg && !siteArg)) fail(usage)
+const out = outArg && resolve(outArg)
+const from = fromArg && resolve(fromArg)
 
-const pyproject = readFileSync(join(docs, '../pyproject.toml'), 'utf8')
-const release = option('--release') ?? pyproject.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
+let release
+if (from) {
+  const builtPath = join(from, 'build.json')
+  if (!existsSync(builtPath)) fail(`${builtPath} is missing; build with --out first`)
+  const built = JSON.parse(readFileSync(builtPath, 'utf8'))
+  if (built.channel !== channel) fail(`${from} holds a ${built.channel} build, not ${channel}`)
+  if (option('--release') && option('--release') !== built.release) fail(`${from} was built for ${built.release}`)
+  release = built.release
+} else {
+  const pyproject = readFileSync(join(docs, '../pyproject.toml'), 'utf8')
+  release = option('--release') ?? pyproject.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
+}
 const parts = release?.match(/^(\d+)\.(\d+)\.(\d+)(?:\.post\d+)?$/)
 if (channel === 'release' && !parts) fail(`"${release}" is not a final X.Y.Z version; pre-releases are only published as dev`)
 const line = parts ? `${parts[1]}.${parts[2]}` : undefined
@@ -40,16 +61,31 @@ const isVersionDir = (name) => name === 'dev' || /^v\d+\.\d+$/.test(name)
 const isKept = (name) => isVersionDir(name) || ['.git', '.nojekyll', 'CNAME', 'versions.json'].includes(name)
 
 function build(id) {
-  const out = join(docs, 'build/publish', id)
-  rmSync(out, { recursive: true, force: true })
+  if (from) {
+    const built = join(from, id)
+    if (!existsSync(built)) fail(`${built} is missing from the build`)
+    return built
+  }
+  const dir = join(out ?? join(docs, 'build/publish'), id)
+  rmSync(dir, { recursive: true, force: true })
   const env = { ...process.env, DOCS_VERSION: id === 'latest' ? '' : id, DOCS_RELEASE: baseRelease }
-  execFileSync(process.execPath, [vitepress, 'build', '--outDir', out], { cwd: docs, env, stdio: 'inherit' })
-  return out
+  execFileSync(process.execPath, [vitepress, 'build', '--outDir', dir], { cwd: docs, env, stdio: 'inherit' })
+  return dir
 }
 
-function place(out, dir) {
+if (out) {
+  // Whether a release also becomes the site root is decided when it is placed, so both copies are built.
+  for (const id of channel === 'dev' ? ['dev'] : [line, 'latest']) build(id)
+  writeFileSync(join(out, 'build.json'), JSON.stringify({ channel, release }, null, 2) + '\n')
+  console.log(`publish: built ${channel === 'dev' ? 'dev' : `v${release}`} -> ${out}`)
+  process.exit(0)
+}
+
+const site = resolve(siteArg)
+
+function place(built, dir) {
   rmSync(join(site, dir), { recursive: true, force: true })
-  cpSync(out, join(site, dir), { recursive: true })
+  cpSync(built, join(site, dir), { recursive: true })
 }
 
 mkdirSync(site, { recursive: true })
@@ -69,11 +105,11 @@ if (channel === 'dev') {
   manifest.latest = manifest.versions[0].id
 
   if (manifest.latest === line) {
-    const out = build('latest')
-    const clash = readdirSync(out).find(isVersionDir)
+    const built = build('latest')
+    const clash = readdirSync(built).find(isVersionDir)
     if (clash) fail(`the build has a top-level "${clash}", which is reserved for a version directory`)
     for (const name of readdirSync(site)) if (!isKept(name)) rmSync(join(site, name), { recursive: true, force: true })
-    cpSync(out, site, { recursive: true })
+    cpSync(built, site, { recursive: true })
   }
 }
 
