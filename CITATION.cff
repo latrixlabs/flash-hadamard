@@ -11,6 +11,10 @@ authors:
     given-names: "Hamza Yiğit"
     email: "hyk@llai.io"
     affiliation: "LatrixLabs"
+  - family-names: "Satılmış"
+    given-names: "Talha"
+    email: "talha@llai.io"
+    affiliation: "LatrixLabs"
 keywords:
   - cuda
   - hadamard-transform

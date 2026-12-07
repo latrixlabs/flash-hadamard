@@ -93,7 +93,7 @@ The [operator reference](https://docs.latrixlabs.com/flash-hadamard/reference/py
 
 ```bibtex
 @software{kultur2026flashhadamard,
-  author  = {K{\"u}lt{\"u}r, Hamza Yi{\u{g}}it},
+  author  = {K{\"u}lt{\"u}r, Hamza Yi{\u{g}}it and Sat{\i}lm{\i}{\c{s}}, Talha},
   title   = {flash-hadamard: Hadamard transforms with fused quantization for LLM inference},
   year    = {2026},
   version = {0.5.0},

@@ -196,8 +196,13 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
                 arrowprops=dict(arrowstyle="->", color=C_FH, lw=1.1),
             )
 
+    title = (
+        f"Cold-L2 Prefill ({title_suffix}) — Per-Iter 3×L2 Flush, Interleaved Trials, Native -gencode CUBINs"
+        if title_suffix
+        else "Cold-L2 Prefill — Per-Iter 3×L2 Flush, Interleaved Trials, Native -gencode CUBINs"
+    )
     fig.suptitle(
-        f"Cold-L2 Prefill ({title_suffix}) — Per-Iter 3×L2 Flush, Interleaved Trials, Native -gencode CUBINs",
+        title,
         fontsize=12.6,
         fontweight="bold",
         y=1.01,
@@ -235,7 +240,7 @@ def plot_decode_and_kron(datasets: list[dict[str, Any]], out_dir: Path) -> None:
     ax1.set_ylim(0, max(max(cg_hc), max(cg_dao), max(cpp_hc), max(cpp_dao)) * 1.32)
     ax1.legend(loc="upper right", fontsize=8.0, ncol=2)
 
-    # Right panel: Non-Pow2 Kronecker 12N/20N/28N/40N BF16 Speedup vs Dao-AILab fast-hadamard-transform across HBM Flagships (+ RTX 3090 if present)
+    # Right panel: Non-Pow2 Kronecker 12N/20N/28N/40N BF16 Speedup vs Dao-AILab fast-hadamard-transform across HBM GPUs (+ RTX 3090 if present)
     hbm_sets = [d for d in datasets if not is_gddr_gpu(d["meta"])]
     kron_sets = hbm_sets if hbm_sets else datasets[:4]
     kron_ids = [
@@ -336,9 +341,9 @@ def main() -> int:
     if len(datasets) > 4:
         hbm = [d for d in datasets if not is_gddr_gpu(d["meta"])]
         gddr = [d for d in datasets if is_gddr_gpu(d["meta"])]
-        plot_prefill_grid(hbm, out_dir, "3way_prefill_roofline", "HBM Datacenter Flagships")
+        plot_prefill_grid(hbm, out_dir, "3way_prefill_roofline", "")
         if gddr:
-            plot_prefill_grid(gddr, out_dir, "3way_prefill_gddr", "GDDR6X / GDDR7 Consumer & Workstation")
+            plot_prefill_grid(gddr, out_dir, "3way_prefill_gddr", "GDDR6X / GDDR7")
     else:
         plot_prefill_grid(datasets, out_dir, "3way_prefill_roofline", "Multi-GPU")
 

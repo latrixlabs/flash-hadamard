@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flash-hadamard"
-version = "0.5.0.post1"
+version = "0.5.0.post2"
 description = "Hadamard transforms with fused FP8, MXFP4 and NVFP4 quantization for PyTorch and C++/CUDA"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 authors = [
     { name = "Hamza Yiğit Kültür", email = "hyk@llai.io" },
+    { name = "Talha Satılmış", email = "talha@llai.io" },
 ]
 keywords = ["cuda", "ampere", "a100", "ada", "rtx4090", "l40s", "hopper", "h100", "h200", "blackwell", "rtx5090", "b200", "b300", "gb10", "hadamard", "fp8", "mxfp4", "nvfp4", "deepgemm", "llm", "quantization", "pytorch"]
 classifiers = [

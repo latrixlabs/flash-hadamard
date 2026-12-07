@@ -30,9 +30,10 @@ const site = resolve(option('--site'))
 
 const pyproject = readFileSync(join(docs, '../pyproject.toml'), 'utf8')
 const release = option('--release') ?? pyproject.match(/^version\s*=\s*"([^"]+)"/m)?.[1]
-const parts = release?.match(/^(\d+)\.(\d+)\.(\d+)$/)
+const parts = release?.match(/^(\d+)\.(\d+)\.(\d+)(?:\.post\d+)?$/)
 if (channel === 'release' && !parts) fail(`"${release}" is not a final X.Y.Z version; pre-releases are only published as dev`)
 const line = parts ? `${parts[1]}.${parts[2]}` : undefined
+const baseRelease = parts ? `${parts[1]}.${parts[2]}.${parts[3]}` : release
 
 // Entries of the site root that do not belong to the latest release's build.
 const isVersionDir = (name) => name === 'dev' || /^v\d+\.\d+$/.test(name)
@@ -41,7 +42,7 @@ const isKept = (name) => isVersionDir(name) || ['.git', '.nojekyll', 'CNAME', 'v
 function build(id) {
   const out = join(docs, 'build/publish', id)
   rmSync(out, { recursive: true, force: true })
-  const env = { ...process.env, DOCS_VERSION: id === 'latest' ? '' : id, DOCS_RELEASE: release }
+  const env = { ...process.env, DOCS_VERSION: id === 'latest' ? '' : id, DOCS_RELEASE: baseRelease }
   execFileSync(process.execPath, [vitepress, 'build', '--outDir', out], { cwd: docs, env, stdio: 'inherit' })
   return out
 }
@@ -64,7 +65,7 @@ if (channel === 'dev') {
     const [x, y] = [a.id.split('.').map(Number), b.id.split('.').map(Number)]
     return y[0] - x[0] || y[1] - x[1]
   }
-  manifest.versions = [...manifest.versions.filter((v) => v.id !== line), { id: line, release }].sort(newestFirst)
+  manifest.versions = [...manifest.versions.filter((v) => v.id !== line), { id: line, release: baseRelease }].sort(newestFirst)
   manifest.latest = manifest.versions[0].id
 
   if (manifest.latest === line) {
