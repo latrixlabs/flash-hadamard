@@ -6,12 +6,39 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA to test instead of the selected branch, for example the reviewed head of a pull request from a fork
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+# A newer run replaces a running one for the same pull request or ref. Runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.run_id || format('{0}-{1}', github.ref, inputs.sha) }}
+  cancel-in-progress: true
 
 jobs:
   docs-and-static-checks:
+    name: Documentation and static checks
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
+      - name: Check the sha input
+        shell: bash
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if [[ -n $SHA && ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha must be a full 40-character commit SHA"
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -26,7 +53,12 @@ jobs:
         run: python3 -c "import json; m = json.load(open('flash_hadamard/catalog_manifest.json')); d = json.load(open('flash_hadamard/catalog_data.json')); total = sum(len(v) for v in m['families'].values()); assert total == len(d) == 93"
 
   gpu-multiarch-tests:
-    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_GPU_CI == 'true'
+    name: GPU tests (${{ matrix.name }})
+    # Self-hosted runners: only when enabled, and never for pull requests from forks. A maintainer
+    # tests a fork's change after review with a manual run and the sha input.
+    if: >-
+      (github.event_name == 'workflow_dispatch' || vars.ENABLE_SELF_HOSTED_GPU_CI == 'true') &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     strategy:
       fail-fast: false
       matrix:
@@ -57,7 +89,19 @@ jobs:
             archs: "80;86;89;90a;120a;121a;100a;103a"
     runs-on: [self-hosted, linux, "${{ matrix.runner }}"]
     steps:
+      - name: Check the sha input
+        shell: bash
+        env:
+          SHA: ${{ inputs.sha }}
+        run: |
+          if [[ -n $SHA && ! $SHA =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::sha must be a full 40-character commit SHA"
+            exit 1
+          fi
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
       - name: Build universal 8-arch extension and enforce zero register spills
         run: |
           FLASH_HADAMARD_ARCHS="${{ matrix.archs }}" pip install --no-build-isolation --no-deps -e . -v 2>&1 | tee build.log
