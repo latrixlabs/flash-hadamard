@@ -9,7 +9,7 @@ url: "https://docs.latrixlabs.com/flash-hadamard/"
 authors:
   - family-names: "Kültür"
     given-names: "Hamza Yiğit"
-    email: "hamzayigitkltr@gmail.com"
+    email: "hyk@llai.io"
     affiliation: "LatrixLabs"
 keywords:
   - cuda
