@@ -1,15 +1,15 @@
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/brand/banner-dark.svg">
-    <img alt="flash-hadamard by LatrixLabs" src="docs/source/_static/brand/banner-light.svg" width="100%" align="top">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/brand/banner-dark.svg">
+    <img alt="flash-hadamard by LatrixLabs" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/brand/banner-light.svg" width="100%" align="top">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://docs.latrixlabs.com/flash-hadamard/"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/readme/button-documentation-dark.svg"><img alt="Documentation" src="docs/source/_static/readme/button-documentation-light.svg" height="44" align="top"></picture></a><a
-     href="https://docs.latrixlabs.com/flash-hadamard/quick-start-guide"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/readme/button-quick-start-dark.svg"><img alt="Quick Start" src="docs/source/_static/readme/button-quick-start-light.svg" height="44" align="top"></picture></a><a
-     href="https://docs.latrixlabs.com/flash-hadamard/performance/three-way-comparison"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/readme/button-benchmarks-dark.svg"><img alt="Benchmarks" src="docs/source/_static/readme/button-benchmarks-light.svg" height="44" align="top"></picture></a><a
-     href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/readme/button-changelog-dark.svg"><img alt="Changelog" src="docs/source/_static/readme/button-changelog-light.svg" height="44" align="top"></picture></a>
+  <a href="https://docs.latrixlabs.com/flash-hadamard/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-documentation-dark.svg"><img alt="Documentation" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-documentation-light.svg" height="44" align="top"></picture></a><a
+     href="https://docs.latrixlabs.com/flash-hadamard/quick-start-guide"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-quick-start-dark.svg"><img alt="Quick Start" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-quick-start-light.svg" height="44" align="top"></picture></a><a
+     href="https://docs.latrixlabs.com/flash-hadamard/performance/three-way-comparison"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-benchmarks-dark.svg"><img alt="Benchmarks" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-benchmarks-light.svg" height="44" align="top"></picture></a><a
+     href="https://github.com/latrixlabs/flash-hadamard/blob/main/CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-changelog-dark.svg"><img alt="Changelog" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/button-changelog-light.svg" height="44" align="top"></picture></a>
 </p>
 
 flash-hadamard is a CUDA library of Hadamard transforms for LLM inference. Each operator rotates activations with a Hadamard matrix and fuses the work around it into the same kernel: residual add, RMSNorm, SwiGLU, RoPE, MoE token gather, and quantization to FP8, MXFP4 or NVFP4. It ships as a PyTorch extension and as a standalone C++20 / CUDA library under the Apache-2.0 license.
@@ -18,8 +18,8 @@ flash-hadamard is a CUDA library of Hadamard transforms for LLM inference. Each 
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/readme/comparison-dark.svg">
-    <img alt="Full-row transform throughput of flash-hadamard, Meta HadaCore and Dao-AILab fast-hadamard-transform on A100, H100 and B200" src="docs/source/_static/readme/comparison-light.svg" width="100%" align="top">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/comparison-dark.svg">
+    <img alt="Full-row transform throughput of flash-hadamard, Meta HadaCore and Dao-AILab fast-hadamard-transform on A100, H100 and B200" src="https://raw.githubusercontent.com/latrixlabs/flash-hadamard/main/docs/source/_static/readme/comparison-light.svg" width="100%" align="top">
   </picture>
 </p>
 
@@ -31,7 +31,7 @@ Each panel shows how fast a library transforms a BF16 tensor that is not in cach
 | H100 SXM5 80GB | 1.05× | 2.67× |
 | B200 192GB | 1.75× | 5.14× |
 
-All three libraries are compiled natively for each GPU and timed in interleaved trials. The documentation has the [methodology](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/methodology) and the [results for all eight GPUs](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/results), including decode latency and the cases where another library is faster. The raw measurements are in [`benchmarks/fair_3way`](benchmarks/fair_3way).
+All three libraries are compiled natively for each GPU and timed in interleaved trials. The documentation has the [methodology](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/methodology) and the [results for all eight GPUs](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/results), including decode latency and the cases where another library is faster. The raw measurements are in [`benchmarks/fair_3way`](https://github.com/latrixlabs/flash-hadamard/tree/main/benchmarks/fair_3way).
 
 ## Supported GPUs
 
@@ -74,7 +74,7 @@ q, scales, residual = fh.rmsnorm_hadamard_quant(
 )
 ```
 
-The [Quick Start](https://docs.latrixlabs.com/flash-hadamard/quick-start-guide) walks through these with their output, and [`examples/`](examples) has five runnable scripts.
+The [Quick Start](https://docs.latrixlabs.com/flash-hadamard/quick-start-guide) walks through these with their output, and [`examples/`](https://github.com/latrixlabs/flash-hadamard/tree/main/examples) has five runnable scripts.
 
 ## Operators
 
@@ -110,4 +110,4 @@ The [operator reference](https://docs.latrixlabs.com/flash-hadamard/reference/py
 
 ## License
 
-[Apache License 2.0](LICENSE)
+[Apache License 2.0](https://github.com/latrixlabs/flash-hadamard/blob/main/LICENSE)

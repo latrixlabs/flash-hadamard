@@ -27,7 +27,9 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 PACKAGE_NAME = "flash-hadamard"
 DIST_NAME = "flash_hadamard"
-PACKAGE_VERSION = "0.5.0"
+PACKAGE_VERSION = "0.5.0.post1"
+# Post-releases (.postN) reuse prebuilt wheels from the underlying X.Y.Z GitHub Release.
+WHEEL_BASE_VERSION = re.sub(r"\.post\d+$", "", PACKAGE_VERSION)
 
 BASE_WHEEL_URL = os.environ.get(
     "FLASH_HADAMARD_WHEEL_URL_BASE",
@@ -237,7 +239,7 @@ def retag_wheel_for_release(src_whl: str, out_dir: str, torch_mod) -> str:
     if info is None:
         raise RuntimeError("Cannot determine CUDA/PyTorch wheel tag for release retagging.")
     wheel_tag, py_tag, plat_tag = info
-    target_version = f"{PACKAGE_VERSION}+{wheel_tag}"
+    target_version = f"{WHEEL_BASE_VERSION}+{wheel_tag}"
     out_name = f"{DIST_NAME}-{target_version}-{py_tag}-{py_tag}-{plat_tag}.whl"
     os.makedirs(out_dir, exist_ok=True)
     dst_whl = os.path.join(out_dir, out_name)
@@ -251,9 +253,9 @@ def get_wheel_url(torch_mod) -> tuple[str, str] | None:
     if info is None:
         return None
     wheel_tag, py_tag, plat_tag = info
-    wheel_filename = f"{DIST_NAME}-{PACKAGE_VERSION}+{wheel_tag}-{py_tag}-{py_tag}-{plat_tag}.whl"
+    wheel_filename = f"{DIST_NAME}-{WHEEL_BASE_VERSION}+{wheel_tag}-{py_tag}-{py_tag}-{plat_tag}.whl"
     wheel_url = BASE_WHEEL_URL.format(
-        tag_name=f"v{PACKAGE_VERSION}",
+        tag_name=f"v{WHEEL_BASE_VERSION}",
         wheel_name=urllib.parse.quote(wheel_filename),
     )
     return wheel_url, wheel_filename
