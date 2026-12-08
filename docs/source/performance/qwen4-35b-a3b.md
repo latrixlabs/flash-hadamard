@@ -132,7 +132,7 @@ Running `examples/07_non_pow2_autograd_verify.py` on `K = 14336` (`28N`) minimiz
 | **`FlashInfer 0.7.6`** | No | No | No *(no Hadamard)* | `RMSNorm`/`SwiGLU → FP4` *(no Hadamard / gather)* | No *(no Hadamard)* | Yes *(fastest unrotated)* | Yes |
 | **PyTorch `TorchAO 0.19`** | No | No | No | No | No | Yes | Yes |
 | **MIT `fouroversix`** | Delegates to Dao FHT | No | Unfused (`Dao FHT + 4/6`) | No | No | Yes | Limited *(fails CUDA 13 / aarch64)* |
-| **IST-DASLab `QuTLASS`** | Block-only (`16`/`32`) | No | No *(no 4/6)* | No | No *(locked to G=32)* | Yes | Source / Blackwell-first |
+| **IST-DASLab `QuTLASS`** | Block-only (`16`/`32`/`64`/`128`) | No | No *(no 4/6)* | No | Yes *(rotation `128` since v0.1; `to_blocked` reorders the scales)* | Yes | Source / Blackwell-first |
 | **Meta `HadaCore`** | Yes (`2^k` BF16/FP16) | No | No | No | No | Yes | Source only |
 | **Dao-AILab `FHT`** | SIMT *(no TC)* | Bug on `20N/28N/40N` | No | No | No | Yes | Source only |
 | **`flash-hadamard`** | **Yes (6.50 TB/s B200)** | **Yes (93 matrices, exact $H_q^T$)** | **Yes (single kernel, 14–19 µs)** | **Yes (all 3 + `128×4` swizzle)** | **Yes (`H16..H128`)** | **Yes (1.8–2.8 µs)** | **Yes (96 wheels + C++20 ABI)** |

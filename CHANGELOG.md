@@ -4,6 +4,10 @@ All notable changes to flash-hadamard are documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- The ecosystem comparison on the Qwen4-35B-A3B page lists the rotation sizes QuTLASS supports for MXFP4 and NVFP4 since v0.1 (16, 32, 64 and 128) instead of 16 and 32.
+
 ## [0.5.0] - 2026-12-07
 
 First public release.
