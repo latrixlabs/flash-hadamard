@@ -30,7 +30,7 @@ from .catalog import (
 )
 from ._torch.custom_ops import _eager_extension, load_extension
 
-__version__ = "0.5.0"
+__version__ = "0.5.0.post3"
 
 QUANT_MODES: dict[str | None, tuple[int, int]] = {
     None: (0, 0),

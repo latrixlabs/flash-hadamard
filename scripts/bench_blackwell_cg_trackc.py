@@ -60,6 +60,9 @@ def main() -> None:
     gs = 0.01
     gs_t = torch.full((1,), 1.0 / gs, device=dev, dtype=torch.float32)
 
+    # Note: In NVIDIA TransformerEngine 2.21, RHT is applied only to the columnwise
+    # (transposed) output when columnwise=True. With rowwise=True, columnwise=False,
+    # te_rht measures unrotated rowwise RTN (matching with_rht=False).
     te_rht = NVFP4Quantizer(
         rowwise=True, columnwise=False, with_rht=True, with_post_rht_amax=True, nvfp4_use_4over6=False
     )
@@ -83,6 +86,9 @@ def main() -> None:
             torch.bfloat16
         )
 
+    # Note: FlashInfer's silu_and_mul_nvfp4_quantize takes pre-concatenated [gate, up]
+    # and does not apply router weights or Hadamard rotation; use compiled_moe_plus_fh
+    # for the exact apples-to-apples fusion baseline (gather + SwiGLU + router + H16 + 4/6).
     @torch.compile
     def c_gcat(g: torch.Tensor, u: torch.Tensor, i: torch.Tensor) -> torch.Tensor:
         return torch.cat((g.index_select(0, i), u.index_select(0, i)), dim=-1)

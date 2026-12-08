@@ -20,39 +20,44 @@ Comparing FP4 against BF16 alone proves hardware Tensor Core speed, not library 
 
 > [!IMPORTANT]
 > **Two production capability gaps surfaced directly on Blackwell hardware:**
-> 1. **NVIDIA TransformerEngine 2.21 cannot combine RHT and Four Over Six:** calling `NVFP4Quantizer(with_rht=True, nvfp4_use_4over6=True)` aborts inside `quantizer.cpp:2633` with `Assertion failed: !this->with_rht. NVFP4 4over6 quantization does not support RHT.` `flash-hadamard` fuses `Block-H16 + Four Over Six (MAE/MSE) + NVFP4 + 128×4 swizzle` in a single Tensor Core kernel.
+> 1. **NVIDIA TransformerEngine 2.21 cannot combine RHT and Four Over Six:** calling `NVFP4Quantizer(with_rht=True, nvfp4_use_4over6=True)` aborts inside `quantizer.cpp:2633` with `Assertion failed: !this->with_rht. NVFP4 4over6 quantization does not support RHT.` In addition, TE 2.21 applies RHT only to the **columnwise** (transposed) output (`columnwise=True`), so rowwise-only `NVFP4Quantizer(rowwise=True, columnwise=False, with_rht=True)` calls measure unrotated rowwise RTN. `flash-hadamard` fuses `Block-H16 + Four Over Six (MAE/MSE) + NVFP4 + 128×4 swizzle` directly on rowwise activations in a single Tensor Core kernel.
 > 2. **NVIDIA TransformerEngine 2.21 fails on small-batch decode (`M = 1, 8`):** `NVFP4Quantizer` aborts inside `quantizer.cpp:2018` (`M < 16`), whereas `flash-hadamard` runs `M = 1, 8, 32` in `1.79–2.79 µs`.
 
 ### Pure GPU CUDA-Graph fused producers (zero Python overhead)
 
 All timings below are median **microseconds per call inside a captured CUDA Graph** (20 replay steps × 30 trials). Lower is better.
 
-| Operator & Shape (CUDA Graph, 0 Python Overhead) | `flash-hadamard` (1 kernel, w/ Hadamard) | `FlashInfer 0.7.6` CuTe-DSL (+ Triton/H16 where needed) | `NVIDIA TE 2.21` `4/6 MSE` *(no RHT)* | `NVIDIA TE 2.21` `RHT + RTN` *(no 4/6)* |
+| Operator & Shape (CUDA Graph, 0 Python Overhead) | `flash-hadamard` (1 kernel, w/ Hadamard) | `FlashInfer 0.7.6` CuTe-DSL / Unfused Baseline | `NVIDIA TE 2.21` `4/6 MSE` *(no RHT)* | `NVIDIA TE 2.21` `RTN` *(rowwise, no RHT/4/6)* |
 |---|---:|---:|---:|---:|
-| **Dense 4K `[4096×4096]` NVFP4 `4/6 MSE`** — RTX 5090 | **14.26 µs** *(H16+4/6)* | 20.01 µs *(no Had)* · 32.36 µs *(+H16, 2.27×)* | 65.34 µs *(4.58×)* | 17.72 µs *(1.24×)* |
-| **Dense 4K `[4096×4096]` NVFP4 `4/6 MSE`** — GB200 | **19.20 µs** *(H16+4/6)* | 23.44 µs *(no Had)* · 31.04 µs *(+H16, 1.62×)* | 83.52 µs *(4.35×)* | **14.28 µs** *(0.74×, no 4/6)* |
-| **Dense 4K `[4096×4096]` MXFP4 (`128×4`)** — RTX 5090 | **9.45 µs** *(H32)* | **7.63 µs** *(no Had)* · 20.21 µs *(+H32, 2.14×)* | *N/A* | *N/A* |
-| **Dense 4K `[4096×4096]` MXFP4 (`128×4`)** — GB200 | **11.77 µs** *(H32)* | **9.86 µs** *(no Had)* · 17.93 µs *(+H32, 1.52×)* | *N/A* | *N/A* |
-| **MoE Gather+SwiGLU+Router → NVFP4 `4/6`** — RTX 5090 | **5.84 µs** *(H16+4/6)* | 7.38 µs *(no gather/Had)* · 11.31 µs *(+gather, 1.94×)* | 23.26 µs *(3.98×)* | 8.29 µs *(1.42×)* |
-| **MoE Gather+SwiGLU+Router → NVFP4 `4/6`** — GB200 | **9.51 µs** *(H16+4/6)* | **8.57 µs** *(no gather/Had)* · 12.02 µs *(+gather, 1.26×)* | 31.37 µs *(3.30×)* | 14.09 µs *(1.48×)* |
-| **MoE Gather+SwiGLU+Router → MXFP4** — RTX 5090 | **4.42 µs** *(H32)* | 7.43 µs *(Triton+FI no Had, 1.68×)* | *N/A* | *N/A* |
-| **MoE Gather+SwiGLU+Router → MXFP4** — GB200 | **6.89 µs** *(H32)* | 8.24 µs *(Triton+FI no Had, 1.20×)* | *N/A* | *N/A* |
-| **RoPE + `H256` → NVFP4 `4/6` KV-Cache** — RTX 5090 | **5.78 µs** *(full H256)* | 11.75 µs *(Triton+FI no Had, 2.03×)* | 21.70 µs *(3.75×)* | 7.78 µs *(H16 only, 1.35×)* |
-| **RoPE + `H256` → NVFP4 `4/6` KV-Cache** — GB200 | **8.94 µs** *(full H256)* | 13.56 µs *(Triton+FI no Had, 1.52×)* | 29.95 µs *(3.35×)* | 13.96 µs *(H16 only, 1.56×)* |
+| **Dense 4K `[4096×4096]` NVFP4 `4/6 MSE`** — RTX 5090 | **14.26 µs** *(H16+4/6)* | 20.01 µs *(FI no Had)* · 32.36 µs *(+H16, 2.27×)* | 65.34 µs *(4.58×)* | 17.72 µs *(1.24×)* |
+| **Dense 4K `[4096×4096]` NVFP4 `4/6 MSE`** — GB200 | **19.20 µs** *(H16+4/6)* | 23.44 µs *(FI no Had)* · 31.04 µs *(+H16, 1.62×)* | 83.52 µs *(4.35×)* | **14.28 µs** *(0.74×, rowwise RTN)* |
+| **Dense 4K `[4096×4096]` MXFP4 (`128×4`)** — RTX 5090 | **9.45 µs** *(H32)* | **7.63 µs** *(FI no Had)* · 20.21 µs *(+H32, 2.14×)* | *N/A* | *N/A* |
+| **Dense 4K `[4096×4096]` MXFP4 (`128×4`)** — GB200 | **11.77 µs** *(H32)* | **9.86 µs** *(FI no Had)* · 17.93 µs *(+H32, 1.52×)* | *N/A* | *N/A* |
+| **MoE Gather+SwiGLU+Router → NVFP4 `4/6`** — RTX 5090 | **5.84 µs** *(H16+4/6)* | **8.79 µs** *(Triton MoE+fh H16+4/6, **1.50×** exact match)* · 11.31 µs *(gather+FI silu_mul, no router/Had)* | 23.26 µs *(3.98×)* | 8.29 µs *(1.42×)* |
+| **MoE Gather+SwiGLU+Router → NVFP4 `4/6`** — GB200 | **9.51 µs** *(H16+4/6)* | **11.71 µs** *(Triton MoE+fh H16+4/6, **1.23×** exact match)* · 12.02 µs *(gather+FI silu_mul, no router/Had)* | 31.37 µs *(3.30×)* | 14.09 µs *(1.48×)* |
+| **MoE Gather+SwiGLU+Router → MXFP4** — RTX 5090 | **4.42 µs** *(H32)* | 7.24 µs *(Triton MoE+fh H32, **1.64×**)* · 7.43 µs *(Triton MoE+FI no Had, 1.68×)* | *N/A* | *N/A* |
+| **MoE Gather+SwiGLU+Router → MXFP4** — GB200 | **6.89 µs** *(H32)* | 9.24 µs *(Triton MoE+fh H32, **1.34×**)* · 8.24 µs *(Triton MoE+FI no Had, 1.20×)* | *N/A* | *N/A* |
+| **RoPE + `H256` → NVFP4 `4/6` KV-Cache** — RTX 5090 | **5.78 µs** *(full H256)* | 11.75 µs *(Triton+FI no Had, 2.03×)* | 21.70 µs *(3.75×)* | 7.78 µs *(rowwise RTN, no Had, 1.35×)* |
+| **RoPE + `H256` → NVFP4 `4/6` KV-Cache** — GB200 | **8.94 µs** *(full H256)* | 13.56 µs *(Triton+FI no Had, 1.52×)* | 29.95 µs *(3.35×)* | 13.96 µs *(rowwise RTN, no Had, 1.56×)* |
 | **Res+RMSNorm + `H128` → FP8 (`1×128`)** — RTX 5090 | **11.61 µs** *(H128)* | — | 18.03 µs *(TE FP8 no Had)* · 24.60 µs *(+H128, 2.12×)* | — |
 | **Res+RMSNorm + `H128` → FP8 (`1×128`)** — GB200 | **13.16 µs** *(H128)* | — | 14.37 µs *(TE FP8 no Had)* · 18.63 µs *(+H128, 1.42×)* | — |
+
+> [!NOTE]
+> **Benchmark apples-to-apples notes:**
+> - In the **TE 2.21 RTN** column above, the raw JSON keys (`*_te_rht_rtn`) constructed `NVFP4Quantizer(rowwise=True, columnwise=False, with_rht=True, nvfp4_use_4over6=False)`. Per [NVIDIA TE 2.21 NVFP4 documentation](https://docs.nvidia.com/deeplearning/transformer-engine/features/low_precision_training/nvfp4/nvfp4.html), TE applies RHT only to the **columnwise** output, so rowwise-only calls measure unrotated rowwise RTN (matching `with_rht=False` in the same JSONs: e.g., `8.91 µs` vs. `8.85 µs` on RTX 5090 `[4096×2048]`).
+> - In the **MoE NVFP4** rows, `flash-hadamard` applies `router_weights`, `Block-H16`, and `4/6 MSE` in one pass. The exact work-matched unfused baseline in the same JSON is `compiled_moe_plus_fh` (`8.79 µs` = **1.50×** on RTX 5090; `11.71 µs` = **1.23×** on GB200). `FlashInfer silu_and_mul_nvfp4_quantize` (`c_gcat`) does not apply router weights or Hadamard rotation, and is shown alongside for reference only.
 
 ### Pure GPU CUDA-Graph end-to-end pre-quantized FP4 Linear
 
 Every FP4 Linear below uses **offline pre-quantized FP4 weights** (`te.quantized_model_init` for TransformerEngine; `quantize_weight_*_swizzled` for `flash-hadamard`) captured inside a CUDA Graph so activation quant + Tensor Core GEMM are timed with zero Python overhead:
 
-| End-to-End Pre-Quantized Linear (CUDA Graph) | `BF16` (`F.linear`) | `TE 2.21` NVFP4 `4/6` *(no RHT)* | `TE 2.21` NVFP4 `RHT` *(no 4/6)* | `flash-hadamard` NVFP4 `H16+4/6` | `flash-hadamard` MXFP4 `H32` (`tcgen05`) |
+| End-to-End Pre-Quantized Linear (CUDA Graph) | `BF16` (`F.linear`) | `TE 2.21` NVFP4 `4/6` *(no RHT)* | `TE 2.21` NVFP4 `RTN` *(rowwise, no 4/6)* | `flash-hadamard` NVFP4 `H16+4/6` | `flash-hadamard` MXFP4 `H32` (`tcgen05`) |
 |---|---:|---:|---:|---:|---:|
 | **GB200** Qwen4 Hidden `[4096, 2048→2048]` | 22.42 µs | 62.76 µs *(0.36×)* | 26.35 µs *(0.85×)* | 25.39 µs *(0.88×; **2.47× vs TE 4/6**)* | **18.99 µs** *(**1.18× vs BF16**)* |
-| **GB200** Dense 4K `[4096, 4096→4096]` | 83.22 µs | 122.38 µs *(0.68×)* | **46.78 µs** *(1.78×, no 4/6)* | 49.95 µs *(1.67×; **2.45× vs TE 4/6**)* | 48.62 µs *(1.71× vs BF16)* |
+| **GB200** Dense 4K `[4096, 4096→4096]` | 83.22 µs | 122.38 µs *(0.68×)* | **46.78 µs** *(1.78×, rowwise RTN)* | 49.95 µs *(1.67×; **2.45× vs TE 4/6**)* | 48.62 µs *(1.71× vs BF16)* |
 | **GB200** Dense 8K `[8192, 4096→4096]` | 189.31 µs | 219.96 µs *(0.86×)* | 87.87 µs *(2.15×)* | 94.15 µs *(2.01×; **2.34× vs TE 4/6**)* | **82.64 µs** *(**2.29× vs BF16**)* |
 | **RTX 5090** Qwen4 Hidden `[4096, 2048→2048]` | 162.65 µs | 77.56 µs *(2.10×)* | 45.97 µs *(3.54×)* | **44.73 µs** *(**3.64× vs BF16**, **1.73× vs TE 4/6**)* | *N/A on `sm_120a` `scaled_mm`* |
-| **RTX 5090** Dense 4K `[4096, 4096→4096]` | 624.39 µs | 212.80 µs *(2.93×)* | **166.68 µs** *(3.75×, no 4/6)* | 168.66 µs *(3.70×; **1.26× vs TE 4/6**)* | *N/A* |
+| **RTX 5090** Dense 4K `[4096, 4096→4096]` | 624.39 µs | 212.80 µs *(2.93×)* | **166.68 µs** *(3.75×, rowwise RTN)* | 168.66 µs *(3.70×; **1.26× vs TE 4/6**)* | *N/A* |
 | **RTX 5090** Dense 8K `[8192, 4096→4096]` | 1451.41 µs | 452.43 µs *(3.21×)* | 387.89 µs *(3.74×)* | **370.12 µs** *(**3.92× vs BF16**, **1.22× vs TE 4/6**)* | *N/A* |
 
 ![Zero-strawman Blackwell benchmarks comparing flash-hadamard vs NVIDIA TransformerEngine 2.21 and FlashInfer 0.7.6 CuTe-DSL](../_static/charts/blackwell_vs_rivals.svg)
@@ -65,7 +70,7 @@ On a **256 MiB L2-flushed `[16384 × 4096]` BF16 tensor** (172 MB minimum DRAM t
 
 **Honest where-others-win disclosure (from the exact same JSON logs):**
 - **Unrotated RTN without Hadamard:** if you want plain RTN NVFP4/MXFP4 with *no* Hadamard rotation and *no* Four Over Six, `FlashInfer` CuTe-DSL is faster in single-token CUDA-Graph decode (`1.02–1.58 µs` vs `flash-hadamard` `1.79–2.79 µs` *with* Hadamard; `~0.7 µs` marginal cost for online rotation) and on GB200 Cold-L2 unrotated RTN (`50.21 µs` vs `80.51 µs` for `H16 + 4/6`).
-- **TE `RHT + RTN` without Four Over Six in CUDA Graphs on GB200 Dense 4K/8K:** when Python dispatch overhead is removed via CUDA Graphs and Four Over Six is disabled, `TE`'s `RHT + RTN` kernel runs `4.9 µs` faster than `flash-hadamard`'s `H16 + 4/6 MSE` (`14.28` vs `19.20 µs` on `[4096×4096]`), giving `46.78 µs` vs `49.95 µs` on Dense 4K Linear (though TE crashes on `M < 16`, cannot combine `RHT + 4/6`, lacks MXFP4, and is `4.35×` slower on `4/6`).
+- **TE rowwise `RTN` (no Hadamard, no Four Over Six) in CUDA Graphs on GB200 Dense 4K/8K:** when Python dispatch overhead is removed via CUDA Graphs and both Hadamard rotation and Four Over Six are omitted, `TE`'s rowwise RTN kernel runs `4.9–6.3 µs` faster than `flash-hadamard`'s fused `H16 + 4/6 MSE` (`12.94–14.28` vs `19.20 µs` on `[4096×4096]`), giving `46.78–49.48 µs` vs `49.95 µs` on Dense 4K Linear (though TE crashes on `M < 16`, cannot combine `RHT + 4/6`, lacks MXFP4, and is `4.35×` slower on `4/6`).
 - **`flash-hadamard` `scale_mode="fp32_exact"` on NVFP4:** currently dispatches to the portable scalar path on Blackwell; always use `scale_mode="four_over_six_mse"` or `"four_over_six_mae"` to hit the zero-smem Blackwell Tensor Core fast path.
 
 ---
@@ -74,15 +79,17 @@ On a **256 MiB L2-flushed `[16384 × 4096]` BF16 tensor** (172 MB minimum DRAM t
 
 All 40 layers × 256 routed MoE experts (`gate_up_proj [1024, 2048]` and `down_proj [2048, 512]`, **10,240 experts total**) of `Qwen/Qwen4-35B-A3B` were quantized offline on GPU and evaluated on **WikiText-2 (`test` split, 16 chunks × 2048 tokens = 32,768 tokens)** across three hardware platforms:
 - **NVIDIA GB200 (`sm_100a`, 184 GiB HBM3e):** entire 103.41 GiB model (including Layer 1's 38.15 GiB PLE N-gram table) resident in HBM3e, running **native `tcgen05` hardware MXFP4 & NVFP4 Tensor Core GEMM** (`native_hw_gemm = True`).
-- **NVIDIA GeForce RTX 5090 (`sm_120a`, 32 GiB GDDR7):** single consumer GPU running **native `sm_120a` hardware NVFP4 Tensor Core GEMM** (`native_hw_gemm = True`) with Layer 1's PLE table in host RAM — fitting the entire 35B MoE model in **23.56 GiB peak VRAM**!
+- **NVIDIA GeForce RTX 5090 (`sm_120a`, 31.36 GiB visible GDDR7):** single consumer GPU running **native `sm_120a` hardware NVFP4 Tensor Core GEMM** (`native_hw_gemm = True`) with Layer 1's PLE table in host RAM — reaching **23.56 GiB** PyTorch peak tensor memory during evaluation (`use_cache=False`, peak counter reset after quantization).
 - **NVIDIA GH200 (`sm_90a`, 96 GiB HBM3):** native Hopper `W8A8` block-128 FP8 (`F.scaled_mm`) + FP4 bit-exact reference verification.
 
-### Real activation outlier suppression across 40 layers (GB200 BF16 profile)
+### Real activation outlier suppression across 40 layers (GH200 BF16 profile)
+
+Measured on WikiText-2 test chunk 0 (`2048` tokens, `outliers_gh200.json`) using per-layer expert forward hooks (`_mod.gate_up_proj` and `_mod.act_fn`):
 
 | Activation Tensor | Raw Peak / RMS (Median) | `+ Block-H16` | `+ Block-H32` | `+ Block-H128` | Worst-Layer Raw Peak → `Block-H128` |
 |---|---:|---:|---:|---:|---:|
-| MoE Input (`H = 2048`) | 12.12× | 5.88× | 5.76× | **5.62×** | 20.16× → **6.66×** |
-| MoE SwiGLU (`K = 512`) | 23.63× | 9.23× | 7.99× | **6.75×** | **110.83×** (Layer 34) → **12.02×** |
+| MoE Input (`H = 2048`) | 11.87× | 5.89× | 5.61× | **5.48×** | 20.07× → **6.43×** |
+| MoE SwiGLU (`K = 512`) | 35.05× | 10.70× | 8.62× | **6.93×** | **133.91×** (Layer 15) → **13.62×** |
 
 ### Native Blackwell hardware W4A4 ablation (32,768 WikiText-2 tokens)
 
@@ -106,8 +113,8 @@ Unrotated (`hadamard_block_size = 0`) and rotated runs use the exact same CUDA q
 
 ### Key scientific takeaways
 
-1. **Decoupled `Block-H128 → MXFP4` wins W4A4 accuracy on real `tcgen05` silicon.** Because OCP MXFP4 uses coarse power-of-two `UE8M0` scales over 32-element groups, Qwen4's `70×–111×` SwiGLU spikes in layers 13, 24, 25, 27, and 34 waste dynamic range across neighboring channels. On real GB200 `tcgen05` hardware, `Block-H32` cuts PPL degradation by **58%** (`+0.1017 → +0.0426`), and decoupling rotation size from group size (`Block-H128 → MXFP4`) cuts degradation by **66%** (`+0.0346`, `7.1795` vs `7.1448` BF16) while saving **41.85 GiB VRAM** and quantizing all 10,240 experts in **0.94 s**. (Libraries that lock rotation size to group size `32` cannot run `H128 → MXFP4`.)
-2. **A 35B MoE model runs natively in 4-bit on a single 32 GB RTX 5090.** Quantizing the 10,240 routed experts directly from CPU to swizzled `sm_120a` NVFP4 takes `6.4–8.5 s`, brings peak GPU VRAM down to **23.56 GiB** (leaving `>8 GiB` for KV cache), achieves `7.2760` PPL with `Block-H16 + Four Over Six MSE`, and generates clean, coherent code natively on `sm_120a` FP4 Tensor Cores.
+1. **Decoupled `Block-H128 → MXFP4` wins W4A4 accuracy on real `tcgen05` silicon.** Because OCP MXFP4 uses coarse power-of-two `UE8M0` scales over 32-element groups, Qwen4's `50×–134×` SwiGLU spikes (peaking at `133.91×` in Layer 15 and `77.11×` in Layer 14) waste dynamic range across neighboring channels. On real GB200 `tcgen05` hardware, `Block-H32` cuts PPL degradation by **58%** (`+0.1017 → +0.0426`), and decoupling rotation size from group size (`Block-H128 → MXFP4`) cuts degradation by **66%** (`+0.0346`, `7.1795` vs `7.1448` BF16) while saving **41.85 GiB VRAM** and quantizing all 10,240 experts in **0.94 s**.
+2. **A 35B MoE model runs natively in 4-bit on a single 32 GB RTX 5090.** Quantizing the 10,240 routed experts directly from CPU to swizzled `sm_120a` NVFP4 takes `6.4–8.5 s`, achieves **23.56 GiB** PyTorch peak tensor memory during evaluation (`use_cache=False`, counter reset after quantization, out of `31.36 GiB` visible VRAM), reaches `7.2760` PPL with `Block-H16 + Four Over Six MSE`, and generates clean, coherent code natively on `sm_120a` FP4 Tensor Cores.
 3. **Hopper `sm_90a` (`GH200`) end-to-end FP8 fusion:** on exact Qwen4 prefill shapes (`[4096, 2048→2048]`, `gate_up`, `down`), unfused `RMSNorm + Dao FHT + FP8` is **1.91×–2.10× slower than BF16** (`296–318 µs` vs `141–166 µs`); single-pass `flash-hadamard` (`deepgemm_fp8_linear`) hits **79–89 µs** (**3.58×–3.73× faster than unfused**, **1.70×–1.88× faster than BF16**).
 
 ---

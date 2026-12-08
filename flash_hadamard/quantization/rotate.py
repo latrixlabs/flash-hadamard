@@ -26,9 +26,7 @@ def _apply_hadamard_rows(
     transpose: bool = False,
 ) -> torch.Tensor:
     if block_size is not None and block_size > 0:
-        if isinstance(catalog, torch.Tensor):
-            return fh.block_hadamard_transform(mat_2d, block_size, matrix=catalog, transpose=transpose)
-        return fh.block_hadamard_transform(mat_2d, block_size)
+        return fh.block_hadamard_transform(mat_2d, block_size, matrix=catalog, transpose=transpose)
     return fh.hadamard_transform(mat_2d, catalog=catalog, factor=factor, transpose=transpose)
 
 
@@ -55,7 +53,8 @@ def rotate_weight(
         catalog:    Matrix family (`"sylvester"`, `"dao"`, `"quarot"`, `"quip"`,
                     `"compressed_tensors"`, or custom dense `[q, q]` tensor).
         factor:     Optional Kronecker outer factor `q` (auto-resolved if omitted).
-        block_size: Optional block-diagonal Sylvester block size (`16, 32, 64, 128, 256`).
+        block_size: Optional block-diagonal block size (uses `catalog` matrix and `transpose`;
+                    e.g. `16, 32, 64, 128, 256` for Sylvester, or `32` with `catalog="compressed_tensors"`).
         signs:      Optional 1D Rademacher sign vector in `{-1, +1}` along the rotated axis.
         transpose:  If True, apply `Q^T` instead of `Q`.
         device:     CUDA device used for acceleration when `weight` resides on CPU.

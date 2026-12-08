@@ -173,8 +173,14 @@ def test_fused_prologues_and_quantizers():
 @pytest.mark.parametrize(
     "catalog,q,dim,dt_name,rows",
     [
+        ("dao", 12, 12288, "fp16", 16),
+        ("dao", 12, 12288, "bf16", 16),
         ("dao", 12, 12288, "fp32", 4),
+        ("dao", 20, 20480, "fp16", 16),
+        ("dao", 20, 20480, "bf16", 16),
         ("dao", 20, 20480, "fp32", 4),
+        ("dao", 28, 14336, "fp16", 16),
+        ("dao", 28, 28672, "bf16", 16),
         ("dao", 40, 40960, "fp32", 4),
         ("dao", 40, 40960, "fp16", 4),
         ("dao", 40, 40960, "bf16", 260),

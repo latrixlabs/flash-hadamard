@@ -1058,9 +1058,9 @@ def _measure_activation_outliers(model, sample_input_ids: torch.Tensor) -> dict[
                 acts = []
                 for e in e_first.unique()[:16]:
                     sel = (e_first == e).nonzero(as_tuple=True)[0]
-                    gu = F.linear(hidden_states[:m_sub][sel], layer.mlp.experts.gate_up_proj[int(e)])
+                    gu = F.linear(hidden_states[:m_sub][sel], _mod.gate_up_proj[int(e)])
                     g, u = gu.chunk(2, dim=-1)
-                    acts.append(layer.mlp.experts.act_fn(g) * u)
+                    acts.append(_mod.act_fn(g) * u)
                 swiglu_cat = torch.cat(acts, dim=0)
                 st_mid = _crest_stats(swiglu_cat, [16, 32, 128])
                 layer_bucket[li] = {"layer": li, "moe_input_2048": st_in, "moe_swiglu_512": st_mid}

@@ -192,6 +192,24 @@ def fwht_fp64_oracle(x: torch.Tensor) -> torch.Tensor:
     return (y.reshape(orig_shape) * (1.0 / math.sqrt(dim)))
 
 
+def kron_fp64_oracle(x: torch.Tensor, hq: torch.Tensor, scale: float) -> torch.Tensor:
+    """Exact float64 Kronecker Hadamard transform (H_q ⊗ H_{2^r}) * scale."""
+    q = int(hq.shape[0])
+    inner = x.shape[-1] // q
+    y = x.to(torch.float64).contiguous().reshape(-1, q, inner)
+    h = 1
+    while h < inner:
+        y = y.reshape(-1, q, inner // (2 * h), 2, h)
+        a = y[:, :, :, 0, :]
+        b = y[:, :, :, 1, :]
+        y = torch.stack((a + b, a - b), dim=3)
+        h *= 2
+    y = y.reshape(-1, q, inner)
+    hq_f64 = hq.to(device=y.device, dtype=torch.float64)
+    out = torch.einsum("mq,bqj->bmj", hq_f64, y) * float(scale)
+    return out.reshape(x.shape)
+
+
 def error_metrics(out: torch.Tensor, ref_f64: torch.Tensor) -> dict[str, float]:
     diff = out.to(torch.float64) - ref_f64
     max_abs = float(diff.abs().max().item())
@@ -669,6 +687,7 @@ def run_track5_fp32_and_kron(
     flush_buf: torch.Tensor,
     dao: Any,
     trials: int,
+    allow_parity_fail: bool = False,
 ) -> dict[str, Any]:
     """
     Track 5: 2-Way (flash-hadamard vs Dao; HadaCore does not support FP32 or non-pow2):
@@ -740,13 +759,30 @@ def run_track5_fp32_and_kron(
         traffic = 2.0 * rows * dim * itemsize
         dao_fn = getattr(dao, dao_fn_name, None) if dao is not None else None
 
-        # Forward parity check between flash-hadamard(catalog="dao", factor=q) and Dao
+        # Independent FP64 oracle check for both flash-hadamard(catalog="dao", factor=q) and Dao
+        hq_ref = fhad.get_hadamard_matrix("dao", q, device=x.device, dtype=torch.float32)
+        ref_f64 = kron_fp64_oracle(x[:16], hq_ref, scale)
+        y_fh = fhad.hadamard_transform(x[:16], scale=scale, catalog="dao", factor=q)
+        fh_err = error_metrics(y_fh, ref_f64)
+        dao_err = None
         fwd_max_diff = None
         if dao_fn is not None:
-            y_fh = fhad.hadamard_transform(x[:16], scale=scale, catalog="dao", factor=q)
             y_dao = dao_fn(x[:16], scale=scale)
+            dao_err = error_metrics(y_dao, ref_f64)
             fwd_max_diff = round(float((y_fh.float() - y_dao.float()).abs().max().item()), 6)
-            del y_fh, y_dao
+            del y_dao
+        del y_fh, ref_f64
+
+        max_tol = {"fp32": 1e-3, "fp16": 5e-2, "bf16": 2.5e-1}[dt_name]
+        fh_ok = fh_err["max_abs_err"] <= max_tol
+        dao_ok = True if dao_err is None else (dao_err["max_abs_err"] <= max_tol)
+        parity_ok = fh_ok and dao_ok and (fwd_max_diff is None or fwd_max_diff <= 2.0 * max_tol)
+        if not parity_ok and not allow_parity_fail:
+            raise RuntimeError(
+                f"Kronecker correctness check failed for kron_{q}N_{dt_name}_{dim}: "
+                f"fh_err={fh_err['max_abs_err']}, dao_err={dao_err['max_abs_err'] if dao_err else None}, "
+                f"fh_vs_dao={fwd_max_diff} (tol={max_tol}). Re-run with --allow-parity-fail to log anyway."
+            )
 
         fns = {
             "clone": lambda: torch.clone(x),
@@ -772,7 +808,10 @@ def run_track5_fp32_and_kron(
             "clone_gbps": _gbps(traffic, cl_p50),
             "pct_clone": round(100.0 * cl_p50 / fh_p50, 1),
             "vs_dao": _ratio(dao_p50, fh_p50),
+            "fh_err": fh_err,
+            "dao_err": dao_err,
             "fwd_max_diff_fh_vs_dao": fwd_max_diff,
+            "parity_ok": parity_ok,
         })
         del x
         torch.cuda.empty_cache()
@@ -915,6 +954,9 @@ def build_summary(results: dict[str, Any]) -> dict[str, Any]:
         },
         "track5_fp32_vs_dao": _agg([r.get("vs_dao") for r in t5["fp32"]]),
         "track5_kronecker_vs_dao": _agg([r.get("vs_dao") for r in t5["kronecker"]]),
+        "track5_kronecker_bf16_vs_dao": _agg([r.get("vs_dao") for r in t5["kronecker"] if r.get("dtype") == "bf16"]),
+        "track5_kronecker_fp16_vs_dao": _agg([r.get("vs_dao") for r in t5["kronecker"] if r.get("dtype") == "fp16"]),
+        "track5_kronecker_fp32_vs_dao": _agg([r.get("vs_dao") for r in t5["kronecker"] if r.get("dtype") == "fp32"]),
         "competitor_wins_or_ties_count": len(competitor_wins_or_ties),
         "competitor_wins_or_ties": competitor_wins_or_ties,
     }
@@ -1000,6 +1042,11 @@ def main() -> int:
     parser.add_argument("--trials", type=int, default=15, help="Interleaved trials per shape (default: 15)")
     parser.add_argument("--case-bytes", type=int, default=None, help="Prefill tensor bytes (auto: 256 MiB, or 512 MiB if L2>=112 MiB)")
     parser.add_argument("--require-all-libs", action="store_true", help="Fail if HadaCore or Dao is not installed")
+    parser.add_argument(
+        "--allow-parity-fail",
+        action="store_true",
+        help="Record parity_ok=False instead of raising when Kronecker FP64 oracle check fails",
+    )
     args = parser.parse_args()
 
     hc, dao, dao_cuda = try_import_competitors()
@@ -1049,7 +1096,9 @@ def main() -> int:
     telemetry["after_track4"] = sample_gpu_telemetry()
 
     print("[6/6] Running Track 5: FP32 & Non-Pow2 Kronecker + Adjoint Audit (2-Way: FH vs Dao)...", flush=True)
-    t5 = run_track5_fp32_and_kron(case_bytes, flush_buf, dao, trials=args.trials)
+    t5 = run_track5_fp32_and_kron(
+        case_bytes, flush_buf, dao, trials=args.trials, allow_parity_fail=args.allow_parity_fail
+    )
     telemetry["end"] = sample_gpu_telemetry()
 
     results: dict[str, Any] = {

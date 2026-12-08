@@ -67,6 +67,8 @@ def main() -> None:
     from transformer_engine.common.recipe import NVFP4BlockScaling
     from transformer_engine.pytorch.tensor.nvfp4_tensor import NVFP4Quantizer
 
+    # Note: In TE 2.21, RHT applies only to columnwise (transposed) outputs; with
+    # rowwise=True, columnwise=False, te_rht measures unrotated rowwise RTN.
     te_rht = NVFP4Quantizer(rowwise=True, columnwise=False, with_rht=True, with_post_rht_amax=True, nvfp4_use_4over6=False)
     te_4o6 = NVFP4Quantizer(rowwise=True, columnwise=False, with_rht=False, nvfp4_use_4over6=True, nvfp4_4over6_err_mode="MSE")
     te_rtn = NVFP4Quantizer(rowwise=True, columnwise=False, with_rht=False, nvfp4_use_4over6=False)

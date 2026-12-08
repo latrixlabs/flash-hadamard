@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from packaging.version import parse as parse_version
-from setuptools import find_packages, setup
+from setuptools import Extension, find_packages, setup
 try:
     from setuptools.command.bdist_wheel import bdist_wheel as _bdist_wheel
 except ImportError:
@@ -27,7 +27,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 PACKAGE_NAME = "flash-hadamard"
 DIST_NAME = "flash_hadamard"
-PACKAGE_VERSION = "0.5.0.post2"
+PACKAGE_VERSION = "0.5.0.post3"
 # Post-releases (.postN) reuse prebuilt wheels from the underlying X.Y.Z GitHub Release.
 WHEEL_BASE_VERSION = re.sub(r"\.post\d+$", "", PACKAGE_VERSION)
 
@@ -41,9 +41,30 @@ SKIP_CUDA_BUILD = os.environ.get("FLASH_HADAMARD_SKIP_CUDA_BUILD", "0").strip().
 
 # Commands that only inspect metadata / build an sdist and never need nvcc or torch.
 _METADATA_ONLY_COMMANDS = {"sdist", "egg_info", "dist_info", "clean", "--version", "--name", "--help"}
-_IS_SDIST_OR_META = SKIP_CUDA_BUILD or (
-    len(sys.argv) > 1 and all(arg.startswith("-") or arg in _METADATA_ONLY_COMMANDS for arg in sys.argv[1:])
-)
+_BUILD_COMMANDS = {
+    "build",
+    "build_ext",
+    "build_py",
+    "bdist",
+    "bdist_wheel",
+    "develop",
+    "editable_wheel",
+    "install",
+}
+
+
+def _is_metadata_only_argv(argv: list[str]) -> bool:
+    if SKIP_CUDA_BUILD:
+        return True
+    args = argv[1:]
+    if not args:
+        return False
+    if any(arg in _BUILD_COMMANDS for arg in args):
+        return False
+    return any(arg in _METADATA_ONLY_COMMANDS for arg in args)
+
+
+_IS_SDIST_OR_META = _is_metadata_only_argv(sys.argv)
 
 
 def _detect_nvcc_version() -> tuple[int, int] | None:
@@ -196,16 +217,39 @@ def _compute_wheel_tag(torch_mod) -> tuple[str, str, str] | None:
     return wheel_tag, py_tag, plat_tag
 
 
-def repackage_wheel_version(src_whl: str, dst_whl: str, target_version: str) -> None:
-    """Rewrite a wheel's .dist-info directory, METADATA Version, and RECORD to target_version."""
+def _collect_python_overlay(overlay_root: Path | None) -> dict[str, bytes]:
+    """Collect pure-Python package sources from overlay_root to layer over a base wheel."""
+    if overlay_root is None:
+        return {}
+    pkg_dir = overlay_root / DIST_NAME
+    if not pkg_dir.is_dir():
+        return {}
+    files: dict[str, bytes] = {}
+    for path in sorted(pkg_dir.rglob("*.py")):
+        if "__pycache__" in path.parts:
+            continue
+        rel = path.relative_to(overlay_root).as_posix()
+        files[rel] = path.read_bytes()
+    return files
+
+
+def repackage_wheel_version(
+    src_whl: str,
+    dst_whl: str,
+    target_version: str,
+    overlay_root: Path | None = None,
+) -> None:
+    """Rewrite a wheel's .dist-info version, optionally overlay pure-Python files, and rebuild RECORD."""
     target_dist_info = f"{DIST_NAME}-{target_version}.dist-info/"
+    overlay_files = _collect_python_overlay(overlay_root)
     records: list[str] = []
+    seen_names: set[str] = set()
     with zipfile.ZipFile(src_whl, "r") as zin, zipfile.ZipFile(dst_whl, "w") as zout:
         src_dist_info = next(
             (name.split("/", 1)[0] + "/" for name in zin.namelist() if ".dist-info/" in name),
             None,
         )
-        if src_dist_info is None or src_dist_info == target_dist_info:
+        if src_dist_info is None or (src_dist_info == target_dist_info and not overlay_files):
             shutil.copyfile(src_whl, dst_whl)
             return
 
@@ -213,7 +257,10 @@ def repackage_wheel_version(src_whl: str, dst_whl: str, target_version: str) -> 
             name = info.filename
             if name.endswith(".dist-info/RECORD"):
                 continue
-            data = zin.read(name)
+            if name in overlay_files:
+                data = overlay_files[name]
+            else:
+                data = zin.read(name)
             if name.startswith(src_dist_info):
                 rel = name[len(src_dist_info):]
                 name = target_dist_info + rel
@@ -225,8 +272,19 @@ def repackage_wheel_version(src_whl: str, dst_whl: str, target_version: str) -> 
             out_info.compress_type = info.compress_type
             out_info.external_attr = info.external_attr
             zout.writestr(out_info, data)
+            seen_names.add(name)
             digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode("ascii")
             records.append(f"{name},sha256={digest},{len(data)}")
+
+        for rel_name, data in overlay_files.items():
+            if rel_name in seen_names:
+                continue
+            out_info = zipfile.ZipInfo(rel_name, date_time=(2026, 1, 1, 0, 0, 0))
+            out_info.compress_type = zipfile.ZIP_DEFLATED
+            out_info.external_attr = 0o644 << 16
+            zout.writestr(out_info, data)
+            digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode("ascii")
+            records.append(f"{rel_name},sha256={digest},{len(data)}")
 
         record_name = target_dist_info + "RECORD"
         records.append(f"{record_name},,")
@@ -358,69 +416,109 @@ def _build_ext_modules_and_cmdclass():
             "  pip install --no-build-isolation flash-hadamard"
         ) from exc
 
-    nvcc_ver = _detect_nvcc_version()
-    requested_archs = _resolve_requested_archs(torch, nvcc_ver)
-    enabled_archs = list(dict.fromkeys(
-        requested_archs
-        + (["80"] if ("86" in requested_archs or "89" in requested_archs) else [])
-        + (["100a"] if "103a" in requested_archs else [])
-        + (["120a"] if "121a" in requested_archs else [])
-    ))
-    arch_dir_map = build_arch_dir_map(requested_archs, nvcc_ver)
-    enable_defs = [f"-D{arch_dir_map[a][1]}" for a in enabled_archs]
-    base_archs = list(dict.fromkeys(re.sub(r"[af]$", "", a) for a in requested_archs))
-    common_gencodes = [
-        flag for b in base_archs for flag in ("-gencode", f"arch=compute_{b},code=sm_{b}")
-    ]
-
-    def _discover_sources() -> list[str]:
-        sources = [
-            str((ROOT / "cpp" / "flash_hadamard" / "thop" / "hadamardOp.cpp").relative_to(ROOT)),
-            str((ROOT / "cpp" / "flash_hadamard" / "kernels" / "dispatch.cu").relative_to(ROOT)),
+    def _prepare_source_build():
+        nvcc_ver = _detect_nvcc_version()
+        requested_archs = _resolve_requested_archs(torch, nvcc_ver)
+        enabled_archs = list(dict.fromkeys(
+            requested_archs
+            + (["80"] if ("86" in requested_archs or "89" in requested_archs) else [])
+            + (["100a"] if "103a" in requested_archs else [])
+            + (["120a"] if "121a" in requested_archs else [])
+        ))
+        arch_dir_map = build_arch_dir_map(requested_archs, nvcc_ver)
+        enable_defs = [f"-D{arch_dir_map[a][1]}" for a in enabled_archs]
+        base_archs = list(dict.fromkeys(re.sub(r"[af]$", "", a) for a in requested_archs))
+        common_gencodes = [
+            flag for b in base_archs for flag in ("-gencode", f"arch=compute_{b},code=sm_{b}")
         ]
-        kernels_dir = ROOT / "cpp" / "flash_hadamard" / "kernels"
-        active_subdirs = ["common"] + [arch_dir_map[a][0] for a in enabled_archs]
-        for sub in active_subdirs:
-            sub_dir = kernels_dir / sub
-            if not sub_dir.is_dir():
-                continue
-            for ext in ("*.cu", "*.cpp"):
-                for path in sorted(sub_dir.glob(ext)):
-                    sources.append(str(path.relative_to(ROOT)))
-        return sources
 
-    def _gencodes_for_source(src: str) -> list[str]:
-        norm = src.replace("\\", "/")
-        for _, (subdir, _, gencodes) in arch_dir_map.items():
-            if f"/kernels/{subdir}/" in norm or norm.startswith(f"cpp/flash_hadamard/kernels/{subdir}/"):
-                return gencodes
-        return common_gencodes
+        def _discover_sources() -> list[str]:
+            sources = [
+                str((ROOT / "cpp" / "flash_hadamard" / "thop" / "hadamardOp.cpp").relative_to(ROOT)),
+                str((ROOT / "cpp" / "flash_hadamard" / "kernels" / "dispatch.cu").relative_to(ROOT)),
+            ]
+            kernels_dir = ROOT / "cpp" / "flash_hadamard" / "kernels"
+            active_subdirs = ["common"] + [arch_dir_map[a][0] for a in enabled_archs]
+            for sub in active_subdirs:
+                sub_dir = kernels_dir / sub
+                if not sub_dir.is_dir():
+                    continue
+                for ext in ("*.cu", "*.cpp"):
+                    for path in sorted(sub_dir.glob(ext)):
+                        sources.append(str(path.relative_to(ROOT)))
+            return sources
 
-    nvcc_threads = os.environ.get("FLASH_HADAMARD_NVCC_THREADS", "16")
-    base_nvcc_flags = [
-        "-O3",
-        "-std=c++20",
-        "-U__CUDA_NO_HALF_OPERATORS__",
-        "-U__CUDA_NO_HALF_CONVERSIONS__",
-        "-U__CUDA_NO_BFLOAT16_OPERATORS__",
-        "-U__CUDA_NO_BFLOAT16_CONVERSIONS__",
-        "-U__CUDA_NO_BFLOAT162_OPERATORS__",
-        "-U__CUDA_NO_BFLOAT162_CONVERSIONS__",
-        "--expt-relaxed-constexpr",
-        "--expt-extended-lambda",
-        "--ptxas-options=-v",
-        "-lineinfo",
-        "--threads",
-        nvcc_threads,
-        *enable_defs,
-    ]
+        def _gencodes_for_source(src: str) -> list[str]:
+            norm = src.replace("\\", "/")
+            for _, (subdir, _, gencodes) in arch_dir_map.items():
+                if f"/kernels/{subdir}/" in norm or norm.startswith(f"cpp/flash_hadamard/kernels/{subdir}/"):
+                    return gencodes
+            return common_gencodes
 
-    include_dirs = _discover_include_dirs()
+        nvcc_threads = os.environ.get("FLASH_HADAMARD_NVCC_THREADS", "16")
+        base_nvcc_flags = [
+            "-O3",
+            "-std=c++20",
+            "-U__CUDA_NO_HALF_OPERATORS__",
+            "-U__CUDA_NO_HALF_CONVERSIONS__",
+            "-U__CUDA_NO_BFLOAT16_OPERATORS__",
+            "-U__CUDA_NO_BFLOAT16_CONVERSIONS__",
+            "-U__CUDA_NO_BFLOAT162_OPERATORS__",
+            "-U__CUDA_NO_BFLOAT162_CONVERSIONS__",
+            "--expt-relaxed-constexpr",
+            "--expt-extended-lambda",
+            "--ptxas-options=-v",
+            "-lineinfo",
+            "--threads",
+            nvcc_threads,
+            *enable_defs,
+        ]
+
+        include_dirs = _discover_include_dirs()
+
+        try:
+            cuda_ext = CUDAExtension(
+                name="flash_hadamard._C",
+                sources=_discover_sources(),
+                include_dirs=include_dirs,
+                extra_compile_args={
+                    "cxx": ["-O3", "-std=c++20", *enable_defs],
+                    "nvcc": base_nvcc_flags,
+                },
+                libraries=["cuda"],
+            )
+        except OSError as exc:
+            if "CUDA_HOME" in str(exc):
+                raise OSError(
+                    f"{exc}\n"
+                    "Building flash-hadamard from source requires the NVIDIA CUDA Toolkit (nvcc / CUDA_HOME).\n"
+                    "If you do not have the CUDA Toolkit installed, install a prebuilt wheel matching your "
+                    f"Python, PyTorch, and CUDA versions from:\n"
+                    f"  https://github.com/latrixlabs/flash-hadamard/releases/tag/v{WHEEL_BASE_VERSION}"
+                ) from exc
+            raise
+
+        return cuda_ext, enabled_archs, base_archs, include_dirs, _gencodes_for_source
 
     class MultiArchBuildExtension(BuildExtension):
-        """Per-TU -gencode CUDA compiler wrapper with parallel TU compilation."""
+        """Per-TU -gencode CUDA compiler wrapper with parallel TU compilation.
+
+        Materializes CUDAExtension lazily so `bdist_wheel` can fetch a matching
+        prebuilt wheel without requiring CUDA_HOME or nvcc to be installed.
+        """
 
         def build_extensions(self) -> None:
+            cuda_ext, enabled_archs, base_archs, include_dirs, _gencodes_for_source = (
+                _prepare_source_build()
+            )
+            if self.extensions:
+                target = self.extensions[0]
+                for key, value in vars(cuda_ext).items():
+                    setattr(target, key, value)
+            else:
+                self.extensions = [cuda_ext]
+                self.distribution.ext_modules = self.extensions
+
             if "90a" in enabled_archs:
                 has_cute = any(
                     (Path(inc) / "cute" / "arch" / "mma_sm90_gmma.hpp").is_file()
@@ -506,7 +604,8 @@ def _build_ext_modules_and_cmdclass():
                 tmp_path = tmp.name
             try:
                 urllib.request.urlretrieve(wheel_url, tmp_path)
-                repackage_wheel_version(tmp_path, dest_path, PACKAGE_VERSION)
+                overlay_root = ROOT if PACKAGE_VERSION != WHEEL_BASE_VERSION else None
+                repackage_wheel_version(tmp_path, dest_path, PACKAGE_VERSION, overlay_root=overlay_root)
                 print(f"Downloaded prebuilt wheel: {remote_filename} -> {dest_path}")
                 return
             except (urllib.error.HTTPError, urllib.error.URLError) as exc:
@@ -518,18 +617,10 @@ def _build_ext_modules_and_cmdclass():
                 if os.path.exists(tmp_path):
                     os.remove(tmp_path)
 
-    ext_modules = [
-        CUDAExtension(
-            name="flash_hadamard._C",
-            sources=_discover_sources(),
-            include_dirs=include_dirs,
-            extra_compile_args={
-                "cxx": ["-O3", "-std=c++20", *enable_defs],
-                "nvcc": base_nvcc_flags,
-            },
-            libraries=["cuda"],
-        )
-    ]
+    # Lightweight placeholder so setuptools treats the distribution as non-pure
+    # (emitting cpXY-cpXY-linux_<arch> wheel tags) without calling CUDAExtension
+    # or requiring CUDA_HOME unless a source build actually runs.
+    ext_modules = [Extension(name="flash_hadamard._C", sources=[])]
     cmdclass = {
         "build_ext": MultiArchBuildExtension.with_options(use_ninja=False),
         "bdist_wheel": CachedWheelsCommand,

@@ -105,7 +105,8 @@ def _try_make_te_quantizers() -> dict[str, Any]:
         from transformer_engine.pytorch.tensor.nvfp4_tensor import NVFP4Quantizer
 
         out["_version"] = getattr(transformer_engine, "__version__", "installed")
-        # Inference-only: rowwise=True, columnwise=False (100% fair!)
+        # Inference-only rowwise quantization. Note: TE 2.21 applies RHT only to columnwise
+        # outputs (columnwise=True), so with_rht=True with columnwise=False measures rowwise RTN.
         out["te_nvfp4_rht_rtn"] = NVFP4Quantizer(
             rowwise=True,
             columnwise=False,

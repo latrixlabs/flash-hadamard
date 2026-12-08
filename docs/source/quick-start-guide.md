@@ -1,25 +1,36 @@
 # Quick Start
 
-This guide installs flash-hadamard from source, checks that it found your GPU, and walks through the three things most users need: a plain transform, a transform for a layer width that is not a power of two, and a transform that quantizes its output in the same pass.
+This guide installs flash-hadamard, checks that it found your GPU, and walks through the three things most users need: a plain transform, a transform for a layer width that is not a power of two, and a transform that quantizes its output in the same pass.
 
 ## Prerequisites
 
 - An NVIDIA GPU from the Ampere generation or newer. See [Supported GPUs](index.md#supported-gpus).
-- CUDA Toolkit 12.2 or later. Hopper needs 12.4, Blackwell needs 12.8.
-- GCC 11 or later.
-- Python 3.10 or later with PyTorch 2.4 or later.
+- Linux, Python 3.10 or later, and a CUDA build of PyTorch 2.4 or later.
+- For building from source only: CUDA Toolkit 12.2 or later (Hopper needs 12.4, Blackwell needs 12.8) and GCC 11 or later. Prebuilt wheels do not require a local CUDA Toolkit.
 
 ## Install
 
-Clone the repository and install it into your environment:
+Install from PyPI (downloads a matching prebuilt wheel from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) when available, or builds from source otherwise):
+
+```bash
+pip install --no-build-isolation flash-hadamard
+```
+
+Or install a matching prebuilt wheel directly from [GitHub Releases (`v0.5.0`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0), for example on Linux `x86_64` with Python 3.12, PyTorch 2.12, and CUDA 13:
+
+```bash
+pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.0/flash_hadamard-0.5.0%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
+```
+
+To build from a local source checkout instead:
 
 ```bash
 git clone https://github.com/latrixlabs/flash-hadamard.git flash-hadamard
 cd flash-hadamard
-pip install --no-build-isolation --no-deps -e .
+FLASH_HADAMARD_FORCE_BUILD=1 pip install --no-build-isolation --no-deps -e .
 ```
 
-The build detects the GPUs in the machine and compiles kernels for their architecture only. To build for other architectures, or to build the C++ library without Python, see [Build & Installation](installation/build-from-source.md).
+The source build detects the GPUs in the machine and compiles kernels for their architecture only. See [Build & Installation](installation/build-from-source.md) for the full prebuilt wheel matrix, multi-architecture builds, and the standalone C++ library.
 
 ## Verify the installation
 

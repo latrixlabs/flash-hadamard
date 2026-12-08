@@ -17,6 +17,10 @@ on:
         description: Publish sdist to PyPI (requires Trusted Publisher configured)
         type: boolean
         default: false
+      sdist_only:
+        description: Build and publish only the sdist (skip wheel matrix and GitHub Release; for .postN releases)
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -55,7 +59,7 @@ jobs:
 
   build-wheels:
     name: Build wheels (${{ matrix.cuda_tag }}, torch ${{ matrix.torch_ver }}, ${{ matrix.arch }})
-    if: github.repository == 'latrixlabs/flash-hadamard'
+    if: github.repository == 'latrixlabs/flash-hadamard' && inputs.sdist_only != true
     needs: [build-sdist]
     strategy:
       fail-fast: false
@@ -179,7 +183,7 @@ jobs:
 
   release:
     name: GitHub Release
-    if: github.repository == 'latrixlabs/flash-hadamard' && (github.ref_type == 'tag' || inputs.create_release == true)
+    if: github.repository == 'latrixlabs/flash-hadamard' && inputs.sdist_only != true && (github.ref_type == 'tag' || inputs.create_release == true)
     needs: [build-sdist, build-wheels]
     runs-on: ubuntu-24.04
     permissions:
@@ -203,7 +207,13 @@ jobs:
 
   publish-pypi:
     name: Publish sdist to PyPI
-    if: github.repository == 'latrixlabs/flash-hadamard' && (inputs.publish_pypi == true || (github.ref_type == 'tag' && vars.ENABLE_PYPI_PUBLISH == 'true'))
+    if: >-
+      always() &&
+      !cancelled() &&
+      github.repository == 'latrixlabs/flash-hadamard' &&
+      needs.build-sdist.result == 'success' &&
+      (inputs.sdist_only == true || needs.release.result == 'success') &&
+      (inputs.publish_pypi == true || (github.ref_type == 'tag' && vars.ENABLE_PYPI_PUBLISH == 'true'))
     needs: [build-sdist, release]
     runs-on: ubuntu-24.04
     environment:

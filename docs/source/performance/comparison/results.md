@@ -20,7 +20,7 @@ In the tables, FH is `flash-hadamard`, HC is Meta `HadaCore` and FHT is Dao-AILa
 | Hot L2 (4..64 MiB, 20) OOP vs. HC / FHT | 1.163× / 1.613× | 1.178× / 1.509× | 1.303× / 1.860× | 1.542× / 2.181× |
 | Hot L2 (4..64 MiB, 20) In-Place vs. HC | 1.250× (max 1.82×) | 1.265× (max 1.80×) | 1.409× (max 2.03×) | 1.753× (max 2.49×) |
 | FP32 (128..32K, 8) vs. FHT | 1.066× (max 1.29×) | 1.134× (max 1.74×) | 1.194× (max 2.06×) | 1.581× (max 3.14×) |
-| Kronecker (12N..40N, 12) vs. FHT | 2.168× (max 3.53×) | 1.981× (max 4.06×) | 2.201× (max 4.54×) | 3.260× (max 7.16×) |
+| Kronecker (12N..40N, 12) vs. FHT | 2.301×† (10 verified; max 3.53×) | 1.981× (max 4.06×) | 2.201× (max 4.54×) | 3.260× (max 7.16×) |
 
 ![Cold prefill throughput on the datacenter GPUs](../../_static/charts/3way_prefill_roofline.svg)
 
@@ -41,7 +41,7 @@ In the tables, FH is `flash-hadamard`, HC is Meta `HadaCore` and FHT is Dao-AILa
 | Decode, Public Python API (40) vs. HC / FHT | 1.242× / 1.880× | 1.089× / 1.778× | 1.117× / 1.586× | 1.168× / 1.689× |
 | Hot L2 (4..64 MiB, 20) OOP vs. HC / FHT | 1.016× / 1.187× | 1.044× / 1.624× | 1.077× / 1.631× | 1.098× / 1.685× |
 | Hot L2 (4..64 MiB, 20) In-Place vs. HC | 1.009× | 1.079× | 1.153× (max 1.74×) | 1.154× (20/20 wins, max 1.41×) |
-| Kronecker (12N..40N, 12) vs. FHT | 1.539× (max 3.96×) | 1.025× (40N: 1.28×) | 1.002× | 1.037× (40N: 1.23×) |
+| Kronecker (12N..40N, 12) vs. FHT | 1.577×† (11 verified; max 3.96×) | 1.029×† (11 verified; 40N: 1.28×) | 1.002× | 1.037× (40N: 1.23×) |
 
 ![Cold prefill throughput on the GDDR GPUs](../../_static/charts/3way_prefill_gddr.svg)
 
@@ -68,4 +68,4 @@ These are the cases where HadaCore or fast-hadamard-transform ties with flash-ha
 - **H100 SXM5 at dimensions 16, 32 and 64.** flash-hadamard reaches 2,767–2,867 GB/s, above `torch.clone` (2,722–2,792 GB/s), and HadaCore is about 1.8–2.8% faster (0.972×–0.982×). From dimension 128 to 4096 the two tie at the memory rate (0.99×–1.00×).
 - **CUDA Graph decode at dimension 1024 with 16 and 64 rows.** This was a loss on the backends other than Hopper until small batches were changed to launch one warp per block. Since then A100 SXM4 wins all 40 decode shapes (at least 1.049× against HadaCore and 1.131× against fast-hadamard-transform) and RTX 5090 loses none (at least 0.986× and 1.029×). RTX 3090, RTX 4090, RTX PRO 6000 WS and B200 have not been measured again, so their rows above still show the earlier dispatch.
 - **Dimension 4096 with the tensor in L2 on `sm_120a`, 8–64 MiB.** This was a loss until the kernel was changed to write whole sectors. On RTX 5090 the in-place transform went from 2,866–3,535 GB/s (0.65×–0.69×) to 4,315–5,417 GB/s (1.02×–1.09×). The out-of-place case at 64 MiB, where the two buffers no longer fit in L2, is still about 4.6–5.0% slower than both other libraries. The RTX PRO 6000 WS row above was measured before the change.
-- **Kronecker `12N` in FP32, dimension 12288.** fast-hadamard-transform has a dedicated kernel for this case, which is 5–16% faster on A100 (0.945×), H100 (0.928×), GH200 (0.944×) and B200 (0.837×). In BF16 and FP16, flash-hadamard is faster across `12N..40N` (1.47×–7.16×).
+- **Kronecker `12N` in FP32, dimension 12288.** fast-hadamard-transform has a dedicated kernel for this case, which is 5–16% faster on A100 (0.945×), H100 (0.928×), GH200 (0.944×) and B200 (0.837×). In BF16 and FP16 on verified Hopper/Blackwell GPUs, flash-hadamard is faster across `12N..40N` (1.47×–7.16×); † see [Autograd and Accuracy](./accuracy.md#non-power-of-two-sizes-and-autograd) for the flagged `12N` FP16/BF16 parity discrepancy on A100/RTX 3090/RTX 4090 (excluded from the verified Kronecker geomeans above pending `sm_80`/`sm_86`/`sm_89` FP64-oracle re-verification).

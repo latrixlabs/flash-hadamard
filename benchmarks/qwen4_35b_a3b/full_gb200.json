@@ -851,6 +851,7 @@
         "native_hw_gemm": true
       }
     ],
-    "generation_samples": {}
+    "generation_samples": {},
+    "outlier_analysis_note": "WARNING: original outlier_analysis.per_layer[*].moe_swiglu_512 suffered from a loop-variable closure bug that read layer 39's gate_up_proj weights across all 40 hooks (moe_input_2048 and WikiText-2 PPL ablation were unaffected). See outliers_gh200.json for the corrected 40-layer BF16 measurement."
   }
 }

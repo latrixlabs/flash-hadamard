@@ -342,7 +342,7 @@ def render_blackwell_vs_rivals_svg(repo_root: Path, docs_svg: Path, launch_png: 
     legend_items = [
         (C_BLUE, "flash-hadamard (Hadamard + 4/6)"),
         (C_PURPLE, "flash-hadamard MXFP4"),
-        (C_AMBER, "FlashInfer 0.7.6 (+ Triton/H16)"),
+        (C_AMBER, "Unfused Triton / FlashInfer (+ H16)"),
         (C_CORAL, "NVIDIA TE 2.21 4/6 (no RHT)"),
     ]
     for col, lbl in legend_items:
@@ -356,8 +356,8 @@ def render_blackwell_vs_rivals_svg(repo_root: Path, docs_svg: Path, launch_png: 
     ops = [
         ("Dense 4K NVFP4 4/6", "RTX 5090", p5090["fh_h16_nvfp4_4o6_mse"], p5090["unfused_h16_plus_flashinfer_4o6"], p5090["te_nvfp4_no_rht_4o6_mse"]),
         ("Dense 4K NVFP4 4/6", "GB200", pgb["fh_h16_nvfp4_4o6_mse"], pgb["unfused_h16_plus_flashinfer_4o6"], pgb["te_nvfp4_no_rht_4o6_mse"]),
-        ("MoE Gather+SwiGLU", "RTX 5090", tc_5090["c1_moe_nvfp4_cg"]["fh_single_pass"], tc_5090["c1_moe_nvfp4_cg"]["compiled_gather_plus_flashinfer_silu_mul_4o6"], tc_5090["c1_moe_nvfp4_cg"]["compiled_moe_plus_te_4o6_no_rht"]),
-        ("MoE Gather+SwiGLU", "GB200", tc_gb["c1_moe_nvfp4_cg"]["fh_single_pass"], tc_gb["c1_moe_nvfp4_cg"]["compiled_gather_plus_flashinfer_silu_mul_4o6"], tc_gb["c1_moe_nvfp4_cg"]["compiled_moe_plus_te_4o6_no_rht"]),
+        ("MoE Gather+SwiGLU", "RTX 5090", tc_5090["c1_moe_nvfp4_cg"]["fh_single_pass"], tc_5090["c1_moe_nvfp4_cg"]["compiled_moe_plus_fh"], tc_5090["c1_moe_nvfp4_cg"]["compiled_moe_plus_te_4o6_no_rht"]),
+        ("MoE Gather+SwiGLU", "GB200", tc_gb["c1_moe_nvfp4_cg"]["fh_single_pass"], tc_gb["c1_moe_nvfp4_cg"]["compiled_moe_plus_fh"], tc_gb["c1_moe_nvfp4_cg"]["compiled_moe_plus_te_4o6_no_rht"]),
         ("RoPE+H256 KV-Cache", "RTX 5090", tc_5090["c2_rope_nvfp4_cg"]["fh_single_pass_h256"], tc_5090["c2_rope_nvfp4_cg"]["compiled_rope_plus_flashinfer_4o6_no_had"], tc_5090["c2_rope_nvfp4_cg"]["compiled_rope_plus_te_4o6_no_rht"]),
         ("RoPE+H256 KV-Cache", "GB200", tc_gb["c2_rope_nvfp4_cg"]["fh_single_pass_h256"], tc_gb["c2_rope_nvfp4_cg"]["compiled_rope_plus_flashinfer_4o6_no_had"], tc_gb["c2_rope_nvfp4_cg"]["compiled_rope_plus_te_4o6_no_rht"]),
     ]
@@ -452,9 +452,9 @@ def render_blackwell_vs_rivals_svg(repo_root: Path, docs_svg: Path, launch_png: 
             parts.append(f'<path d="M{x0_r:.1f} {ty:.1f}H{x1_r:.1f}" stroke="#ffffff" stroke-opacity="{0.18 if tick == 0 else 0.08}" stroke-width="1"/>')
         parts.append(g.path(f"{tick}×", x0_r - 10, ty + 3.5, 10.5, family="mono", opacity=0.52, anchor="end"))
 
-    # Small inline note for grey bar (TE RHT no 4/6)
+    # Small inline note for grey bar (TE rowwise RTN, no RHT/4/6)
     parts.append(f'<rect x="620" y="150" width="9" height="7" rx="1.5" fill="#94a3b8"/>')
-    parts.append(g.path("TE 2.21 RHT (no 4/6)", 634, 157, 10.5, opacity=0.65))
+    parts.append(g.path("TE 2.21 RTN (no 4/6)", 634, 157, 10.5, opacity=0.65))
     parts.append(f'<path d="M775 153.5H795" stroke="{TEXT_PRIMARY}" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="4 3"/>')
     parts.append(g.path("BF16 F.linear (1.0×)", 801, 157, 10.5, opacity=0.55))
 
@@ -513,6 +513,7 @@ def render_blackwell_vs_rivals_svg(repo_root: Path, docs_svg: Path, launch_png: 
 def render_qwen4_ppl_svg(repo_root: Path, docs_svg: Path, launch_png: Path | None) -> None:
     full_gb = _load_json(repo_root / "benchmarks/qwen4_35b_a3b/full_gb200.json")
     full_5090 = _load_json(repo_root / "benchmarks/qwen4_35b_a3b/full_rtx5090.json")
+    outliers_gh = _load_json(repo_root / "benchmarks/qwen4_35b_a3b/outliers_gh200.json")
     if not full_gb:
         return
 
@@ -529,7 +530,7 @@ def render_qwen4_ppl_svg(repo_root: Path, docs_svg: Path, launch_png: Path | Non
     W, H = 1040, 490
     parts: list[str] = [f'<rect width="{W}" height="{H}" fill="{BG}"/>']
 
-    parts.append(g.path("Qwen4-35B-A3B in 4-bit: 66% less error, fits on 1× RTX 5090 (23.6 GB)", 32, 42, 20, weight=540, tracking=-0.02))
+    parts.append(g.path("Qwen4-35B-A3B in 4-bit: 66% less error, 23.6 GiB peak on 1× RTX 5090", 32, 42, 20, weight=540, tracking=-0.02))
     parts.append(
         g.path(
             "All 40 layers (10,240 experts) · 32K WikiText-2 tokens · native GB200 & RTX 5090 4-bit hardware",
@@ -593,13 +594,18 @@ def render_qwen4_ppl_svg(repo_root: Path, docs_svg: Path, launch_png: Path | Non
     # Divider
     parts.append('<path d="M566 94V462" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>')
 
-    # --- RIGHT PANEL: 40-Layer SwiGLU Outlier Suppression (comparison-dark.svg style line plot!) ---
+    # --- RIGHT PANEL: 40-Layer SwiGLU Outlier Suppression (fixed per-layer GH200 BF16 profile) ---
+    oa = outliers_gh["outlier_analysis"] if outliers_gh else fm["outlier_analysis"]
+    pl = oa["per_layer"]
+    raw_max = oa["moe_swiglu_512"]["raw_max_over_rms"]["max"]
+    h128_max = oa["moe_swiglu_512"]["h128_max_over_rms"]["max"]
+
     parts.append(g.path("MoE SwiGLU outlier crest factor", 596, 102, 13.5, weight=500))
     parts.append(g.path("peak / RMS across 40 layers", 812, 102, 12, opacity=0.50))
 
     # Inline legend
     lx_r, ly_r = 596.0, 126.0
-    for col, lbl in [(C_CORAL, "Raw (max 110.8×)"), (C_AMBER, "H16"), (C_PURPLE, "H32"), (C_TEAL, "H128 (max 12.0×)")]:
+    for col, lbl in [(C_CORAL, f"Raw (max {raw_max:.1f}×)"), (C_AMBER, "H16"), (C_PURPLE, "H32"), (C_TEAL, f"H128 (max {h128_max:.1f}×)")]:
         parts.append(f'<path d="M{lx_r:.1f} {ly_r - 3.5:.1f}H{lx_r + 14:.1f}" stroke="{col}" stroke-width="2"/>')
         parts.append(f'<circle cx="{lx_r + 7:.1f}" cy="{ly_r - 3.5:.1f}" r="2.6" fill="{col}"/>')
         parts.append(g.path(lbl, lx_r + 19, ly_r, 10.8, opacity=0.80))
@@ -607,9 +613,9 @@ def render_qwen4_ppl_svg(repo_root: Path, docs_svg: Path, launch_png: Path | Non
 
     x0_r, x1_r = 630.0, 1008.0
     y_top_r, y_bot_r = 148.0, 434.0
-    ymax_r = 120.0
+    ymax_r = 140.0
 
-    for tick in (0, 20, 40, 60, 80, 100, 120):
+    for tick in (0, 20, 40, 60, 80, 100, 120, 140):
         ty = y_bot_r - (tick / ymax_r) * (y_bot_r - y_top_r)
         parts.append(f'<path d="M{x0_r:.1f} {ty:.1f}H{x1_r:.1f}" stroke="#ffffff" stroke-opacity="{0.18 if tick == 0 else 0.08}" stroke-width="1"/>')
         parts.append(g.path(f"{tick}×", x0_r - 8, ty + 3.5, 10.2, family="mono", opacity=0.48, anchor="end"))
@@ -619,7 +625,6 @@ def render_qwen4_ppl_svg(repo_root: Path, docs_svg: Path, launch_png: Path | Non
         parts.append(g.path(f"{lt}", tx, y_bot_r + 18, 10.2, family="mono", opacity=0.48, anchor="middle"))
     parts.append(g.path("Transformer layer index (0..39)", (x0_r + x1_r) / 2, y_bot_r + 36, 11, opacity=0.55, anchor="middle"))
 
-    pl = fm["outlier_analysis"]["per_layer"]
     series = [
         ("raw_max_over_rms", C_CORAL, 1.9),
         ("h16_max_over_rms", C_AMBER, 1.4),

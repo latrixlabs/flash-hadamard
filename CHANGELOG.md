@@ -2,10 +2,26 @@
 
 All notable changes to flash-hadamard are documented in this file.
 
-## [Unreleased]
+## [0.5.0.post3] - 2026-12-08
+
+### Fixed
+
+- Fixed offline block weight rotation in `flash_hadamard/quantization/rotate.py` (`_apply_hadamard_rows`) dropping string `catalog` and `transpose` arguments when `block_size` is set (e.g., `rotate_weight(W, block_size=32, catalog="compressed_tensors")` now applies the `compressed_tensors` Paley-32 matrix instead of silently falling back to Sylvester, and raises `ValueError` on unsupported `(catalog, block_size)` pairs).
+- Fixed a Python loop-variable closure bug in `examples/06_qwen4_35b_a3b_hadamard_quant.py` (`_measure_activation_outliers`) where all 40 per-layer SwiGLU hooks read layer 39's `gate_up_proj` weights instead of `_mod.gate_up_proj` / `_mod.act_fn`.
+- Added an independent FP64 Kronecker oracle check and hard tolerance gate (`--allow-parity-fail` opt-out) to `flash_hadamard/bench/fair_3way.py` Track 5b, plus `12N` (`dim=12288`) FP16/BF16 regression tests.
+
+### Packaging
+
+- Deferred `CUDAExtension` construction in `setup.py` until source compilation actually runs inside `build_ext`, so `pip install --no-build-isolation flash-hadamard` downloads a matching prebuilt wheel from GitHub Releases without requiring `CUDA_HOME` or a local CUDA Toolkit.
+- Fixed metadata-only command detection in `setup.py` so PEP 517 `dist_info --egg-base ...` invocations do not trigger extension setup.
+- Layered pure-Python package sources from `.postN` sdists onto the reused `v0.5.0` prebuilt binary wheel inside `repackage_wheel_version()` (recomputing SHA-256 `RECORD` entries while preserving the compiled `_C` CUDA extension), so `pip install --no-build-isolation flash-hadamard` delivers Python fixes without recompiling CUDA kernels.
 
 ### Documentation
 
+- Added direct prebuilt wheel installation links and examples for GitHub Releases (`v0.5.0`) to `README.md`, Quick Start, and Build & Installation.
+- Re-measured the 40-layer `Qwen/Qwen4-35B-A3B` SwiGLU outlier profile on GH200 BF16 with the fixed hook (`outliers_gh200.json`: median `35.05× -> 6.93×`, worst Layer 15 `133.91× -> 13.62×`) and updated the Qwen4-35B-A3B page and charts.
+- Corrected the Blackwell benchmark tables and notes: clarified that NVIDIA TE 2.21 applies RHT only to columnwise outputs (so rowwise-only `NVFP4Quantizer(..., columnwise=False, with_rht=True)` measures unrotated rowwise RTN), headlined the work-matched MoE fusion comparison (`1.50×` RTX 5090 / `1.23×` GB200 with router weights, H16, and 4/6), and stated the RTX 5090 memory measurement precisely (`23.56 GiB` PyTorch peak tensor memory during `use_cache=False` evaluation out of `31.36 GiB` visible VRAM).
+- Fixed the Kronecker BF16 table geometric means on `performance/comparison/accuracy.md` (separating the 5-case BF16 geometric mean — `3.99×` on B200, `2.54×` on GH200, `2.23×` on H100 — from the 12-case FP16/BF16/FP32 mean) and flagged the Ampere/Ada `12N` (`dim=12288`) parity discrepancy pending direct `sm_80`/`sm_86`/`sm_89` FP64-oracle verification.
 - The ecosystem comparison on the Qwen4-35B-A3B page lists the rotation sizes QuTLASS supports for MXFP4 and NVFP4 since v0.1 (16, 32, 64 and 128) instead of 16 and 32.
 
 ## [0.5.0] - 2026-12-07

@@ -50,7 +50,15 @@ One wheel covers all of them and picks the kernels for the GPU it runs on. Other
 pip install --no-build-isolation flash-hadamard
 ```
 
-Downloads a prebuilt wheel matching your Python, PyTorch, and CUDA versions from GitHub Releases when available, and falls back to building from source otherwise. Set `FLASH_HADAMARD_FORCE_BUILD=1` to build from source unconditionally. Requires Linux, Python 3.10 or later, and a CUDA build of PyTorch 2.4 or later. See [Build & Installation](https://docs.latrixlabs.com/flash-hadamard/installation/build-from-source) for source builds and the standalone C++ library.
+Downloads a prebuilt wheel matching your Python, PyTorch, and CUDA versions from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) when available, and falls back to building from source otherwise.
+
+You can also install a prebuilt wheel directly from [GitHub Releases (`v0.5.0`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) without needing a local CUDA Toolkit (`nvcc` / `CUDA_HOME`), for example on Linux `x86_64` with Python 3.12, PyTorch 2.12, and CUDA 13:
+
+```bash
+pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.0/flash_hadamard-0.5.0%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
+```
+
+Set `FLASH_HADAMARD_FORCE_BUILD=1` to build from source unconditionally. Requires Linux, Python 3.10 or later, and a CUDA build of PyTorch 2.4 or later. See [Build & Installation](https://docs.latrixlabs.com/flash-hadamard/installation/build-from-source) for the full wheel matrix, source builds, and the standalone C++ library.
 
 ## Usage
 
