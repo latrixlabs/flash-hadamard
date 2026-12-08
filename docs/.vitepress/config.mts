@@ -16,6 +16,7 @@ const build: DocsBuild = { id, release }
 
 const base = buildPath(id)
 const siteUrl = `${siteOrigin}${base}`
+const ogImageUrl = `${siteOrigin}${base}og-card.png`
 const repo = 'https://github.com/latrixlabs/flash-hadamard'
 const description =
   'Multi-architecture GPU Hadamard transforms and single-pass FP8 / MXFP4 / NVFP4 quantization producers for PyTorch and C++20 / CUDA.'
@@ -46,17 +47,35 @@ export default defineConfigWithTheme<DefaultTheme.Config & { build: DocsBuild }>
     ['meta', { name: 'theme-color', content: '#0f0f0e' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'flash-hadamard · LatrixLabs' }],
-    ['meta', { property: 'og:title', content: 'flash-hadamard Documentation' }],
-    ['meta', { property: 'og:description', content: description }],
-    ['meta', { property: 'og:url', content: siteUrl }],
+    ['meta', { property: 'og:image', content: ogImageUrl }],
+    ['meta', { property: 'og:image:width', content: '1280' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:type', content: 'image/png' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: ogImageUrl }],
     ...(id === 'dev' ? [['meta', { name: 'robots', content: 'noindex' }] satisfies HeadConfig] : []),
   ],
 
-  // Every copy of a page names the latest release's copy as the canonical one.
+  // Every copy of a page names the latest release's copy as the canonical one, and sets page-level OG/Twitter metadata.
   transformHead: ({ pageData }) => {
     if (pageData.isNotFound) return
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
-    return [['link', { rel: 'canonical', href: `${siteOrigin}${siteRoot}${path}` }]]
+    const canonical = `${siteOrigin}${siteRoot}${path}`
+    const pageUrl = `${siteOrigin}${base}${path}`
+    const pageTitle = pageData.title
+      ? pageData.title.includes('flash-hadamard')
+        ? pageData.title
+        : `${pageData.title} · flash-hadamard`
+      : 'flash-hadamard Documentation'
+    const pageDesc = pageData.description || description
+    return [
+      ['link', { rel: 'canonical', href: canonical }],
+      ['meta', { property: 'og:title', content: pageTitle }],
+      ['meta', { property: 'og:description', content: pageDesc }],
+      ['meta', { property: 'og:url', content: pageUrl }],
+      ['meta', { name: 'twitter:title', content: pageTitle }],
+      ['meta', { name: 'twitter:description', content: pageDesc }],
+    ]
   },
 
   markdown: {

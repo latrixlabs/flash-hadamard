@@ -1,0 +1,88 @@
+{
+  "full_model": {
+    "model_id": "/root/qwen4_local",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "compute_capability": "sm_120",
+    "total_vram_gib": 31.36,
+    "dataset": "Salesforce/wikitext (wikitext-2-raw-v1, test)",
+    "seq_len": 2048,
+    "num_chunks": 16,
+    "total_tokens": 32768,
+    "quantized_scope": "All 40 layers x 256 routed MoE experts (gate_up_proj [1024, 2048] & down_proj [2048, 512])",
+    "outlier_analysis": null,
+    "ablation": [
+      {
+        "config": "nvfp4_b0_rtn",
+        "quant": "nvfp4",
+        "hadamard_block_size": 0,
+        "scale_mode": "fp32_exact",
+        "use_signs": false,
+        "quantize_sec": 8.29,
+        "ppl": 7.2886,
+        "delta_ppl": null,
+        "kl_vs_bf16": null,
+        "eval_sec": 89.32,
+        "tokens_per_sec": 366.9,
+        "peak_vram_gib": 23.56,
+        "native_hw_gemm": true
+      },
+      {
+        "config": "nvfp4_b0_4o6",
+        "quant": "nvfp4",
+        "hadamard_block_size": 0,
+        "scale_mode": "four_over_six_mse",
+        "use_signs": false,
+        "quantize_sec": 7.81,
+        "ppl": 7.312,
+        "delta_ppl": null,
+        "kl_vs_bf16": null,
+        "eval_sec": 90.25,
+        "tokens_per_sec": 363.1,
+        "peak_vram_gib": 23.56,
+        "native_hw_gemm": true
+      },
+      {
+        "config": "nvfp4_h16_rtn",
+        "quant": "nvfp4",
+        "hadamard_block_size": 16,
+        "scale_mode": "fp32_exact",
+        "use_signs": true,
+        "quantize_sec": 6.42,
+        "ppl": 7.2905,
+        "delta_ppl": null,
+        "kl_vs_bf16": null,
+        "eval_sec": 89.39,
+        "tokens_per_sec": 366.6,
+        "peak_vram_gib": 23.56,
+        "native_hw_gemm": true
+      },
+      {
+        "config": "nvfp4_h16_4o6",
+        "quant": "nvfp4",
+        "hadamard_block_size": 16,
+        "scale_mode": "four_over_six_mse",
+        "use_signs": true,
+        "quantize_sec": 8.47,
+        "ppl": 7.276,
+        "delta_ppl": null,
+        "kl_vs_bf16": null,
+        "eval_sec": 93.62,
+        "tokens_per_sec": 350.0,
+        "peak_vram_gib": 23.56,
+        "native_hw_gemm": true
+      }
+    ],
+    "generation_samples": {
+      "nvfp4_b0_rtn": {
+        "tokens_generated": 64,
+        "tok_per_sec": 3.27,
+        "text": "def fwht(a):\n    h = 1\n    l = len(a)\n    while h < l:\n        for i in range(0, l, h * 2):\n            for j in range(i, i + h):\n                x, y = a[j], a[j"
+      },
+      "nvfp4_h16_4o6": {
+        "tokens_generated": 64,
+        "tok_per_sec": 2.96,
+        "text": "def fwht(a):\n    h = 1\n    while h < len(a):\n        for i in range(0, len(a), h * 2):\n            for j in range(i, i + h):\n                x, y = a[j], a[j + h]\n               "
+      }
+    }
+  }
+}

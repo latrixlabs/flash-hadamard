@@ -1,0 +1,81 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "sm": "sm_120",
+  "producers_cg": [
+    {
+      "shape": "Qwen4 Hidden [4096 x 2048]",
+      "M": 4096,
+      "K": 2048,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 5.543,
+        "fh_h16_nvfp4_4o6_mse": 8.248,
+        "flashinfer_mxfp4_no_had": 4.359,
+        "unfused_h32_plus_flashinfer_mxfp4": 11.034,
+        "flashinfer_nvfp4_4o6_no_had": 8.678,
+        "unfused_h16_plus_flashinfer_4o6": 15.447,
+        "flashinfer_nvfp4_rtn_no_had": 4.571,
+        "te_nvfp4_rht_rtn": 8.905,
+        "te_nvfp4_no_rht_4o6_mse": 41.727,
+        "te_nvfp4_no_rht_rtn": 8.846
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096 x 4096]",
+      "M": 4096,
+      "K": 4096,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 9.45,
+        "fh_h16_nvfp4_4o6_mse": 14.262,
+        "flashinfer_mxfp4_no_had": 7.626,
+        "unfused_h32_plus_flashinfer_mxfp4": 20.209,
+        "flashinfer_nvfp4_4o6_no_had": 20.014,
+        "unfused_h16_plus_flashinfer_4o6": 32.362,
+        "flashinfer_nvfp4_rtn_no_had": 9.943,
+        "te_nvfp4_rht_rtn": 17.719,
+        "te_nvfp4_no_rht_4o6_mse": 65.342,
+        "te_nvfp4_no_rht_rtn": 16.732
+      }
+    }
+  ],
+  "e2e_linear_cg": [
+    {
+      "shape": "Qwen4 Hidden [4096, 2048 -> 2048]",
+      "M": 4096,
+      "K": 2048,
+      "N": 2048,
+      "timings_us": {
+        "bf16_linear": 162.653,
+        "fh_nvfp4_h16_4o6_linear": 44.726,
+        "te_linear_nvfp4_rht_prequant": 45.971,
+        "te_linear_nvfp4_4o6_prequant": 77.556,
+        "te_linear_nvfp4_rtn_prequant": 45.881
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096, 4096 -> 4096]",
+      "M": 4096,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 624.389,
+        "fh_nvfp4_h16_4o6_linear": 168.661,
+        "te_linear_nvfp4_rht_prequant": 166.678,
+        "te_linear_nvfp4_4o6_prequant": 212.803,
+        "te_linear_nvfp4_rtn_prequant": 166.23
+      }
+    },
+    {
+      "shape": "Dense 8K     [8192, 4096 -> 4096]",
+      "M": 8192,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 1451.41,
+        "fh_nvfp4_h16_4o6_linear": 370.12,
+        "te_linear_nvfp4_rht_prequant": 387.886,
+        "te_linear_nvfp4_4o6_prequant": 452.431,
+        "te_linear_nvfp4_rtn_prequant": 386.477
+      }
+    }
+  ]
+}

@@ -1,0 +1,347 @@
+{
+  "shapes": {
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "compute_capability": "sm_120",
+    "torch_version": "2.15.0a0+fd23299d96.nv26.11",
+    "flash_hadamard_version": "0.5.0",
+    "has_dao_fht": false,
+    "native_scaled_mm": {
+      "hopper_fp8_1x128": false,
+      "blackwell_mxfp4": false,
+      "blackwell_nvfp4": true
+    },
+    "producers": [
+      {
+        "operator": "Res+RMSNorm+H128 -> DeepGEMM FP8",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 652.96,
+        "fused_us": 20.608,
+        "speedup": 31.685
+      },
+      {
+        "operator": "Hidden H32 -> MXFP4 (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 740.544,
+        "fused_us": 16.8,
+        "speedup": 44.08
+      },
+      {
+        "operator": "Hidden H16 -> NVFP4 4/6 (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 633.344,
+        "fused_us": 16.96,
+        "speedup": 37.343
+      },
+      {
+        "operator": "Res+RMSNorm+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 1,
+        "unfused_us": 32.68,
+        "fused_us": 1.722,
+        "speedup": 18.982
+      },
+      {
+        "operator": "Hidden H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 1,
+        "unfused_us": 65.626,
+        "fused_us": 1.83,
+        "speedup": 35.853
+      },
+      {
+        "operator": "Hidden H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 1,
+        "unfused_us": 56.112,
+        "fused_us": 2.157,
+        "speedup": 26.016
+      },
+      {
+        "operator": "Res+RMSNorm+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 34.243,
+        "fused_us": 1.75,
+        "speedup": 19.563
+      },
+      {
+        "operator": "Hidden H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 72.25,
+        "fused_us": 1.864,
+        "speedup": 38.761
+      },
+      {
+        "operator": "Hidden H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 59.008,
+        "fused_us": 2.163,
+        "speedup": 27.278
+      },
+      {
+        "operator": "Res+RMSNorm+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 32,
+        "unfused_us": 34.837,
+        "fused_us": 1.832,
+        "speedup": 19.016
+      },
+      {
+        "operator": "Hidden H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 32,
+        "unfused_us": 70.906,
+        "fused_us": 1.91,
+        "speedup": 37.116
+      },
+      {
+        "operator": "Hidden H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 32,
+        "unfused_us": 59.826,
+        "fused_us": 2.186,
+        "speedup": 27.373
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H128 -> DeepGEMM FP8",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 509.376,
+        "fused_us": 21.824,
+        "speedup": 23.34
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H32 -> MXFP4 (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 849.024,
+        "fused_us": 21.792,
+        "speedup": 38.96
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H16 -> NVFP4 4/6 (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 706.624,
+        "fused_us": 22.88,
+        "speedup": 30.884
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 42.862,
+        "fused_us": 1.811,
+        "speedup": 23.665
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 78.51,
+        "fused_us": 2.267,
+        "speedup": 34.629
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 69.059,
+        "fused_us": 2.371,
+        "speedup": 29.124
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 64,
+        "unfused_us": 41.454,
+        "fused_us": 1.851,
+        "speedup": 22.393
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 64,
+        "unfused_us": 79.405,
+        "fused_us": 2.344,
+        "speedup": 33.876
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 64,
+        "unfused_us": 68.326,
+        "fused_us": 2.456,
+        "speedup": 27.82
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H128 -> DeepGEMM FP8",
+        "regime": "decode_cg",
+        "tokens": 256,
+        "unfused_us": 43.946,
+        "fused_us": 2.034,
+        "speedup": 21.61
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H32 -> MXFP4 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 256,
+        "unfused_us": 83.477,
+        "fused_us": 1.994,
+        "speedup": 41.872
+      },
+      {
+        "operator": "MoE Gather+SwiGLU+H16 -> NVFP4 4/6 (128x4)",
+        "regime": "decode_cg",
+        "tokens": 256,
+        "unfused_us": 71.605,
+        "fused_us": 2.138,
+        "speedup": 33.498
+      },
+      {
+        "operator": "RoPE+H256 -> MXFP4 KV-Cache (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 1000.992,
+        "fused_us": 21.856,
+        "speedup": 45.799
+      },
+      {
+        "operator": "RoPE+H256 -> NVFP4 4/6 KV-Cache (128x4)",
+        "regime": "prefill",
+        "tokens": 4096,
+        "unfused_us": 894.432,
+        "fused_us": 21.856,
+        "speedup": 40.924
+      },
+      {
+        "operator": "RoPE+H256 -> MXFP4 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 1,
+        "unfused_us": 85.251,
+        "fused_us": 2.035,
+        "speedup": 41.888
+      },
+      {
+        "operator": "RoPE+H256 -> NVFP4 4/6 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 1,
+        "unfused_us": 77.858,
+        "fused_us": 1.928,
+        "speedup": 40.383
+      },
+      {
+        "operator": "RoPE+H256 -> MXFP4 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 85.29,
+        "fused_us": 2.032,
+        "speedup": 41.973
+      },
+      {
+        "operator": "RoPE+H256 -> NVFP4 4/6 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 8,
+        "unfused_us": 78.664,
+        "fused_us": 1.934,
+        "speedup": 40.666
+      },
+      {
+        "operator": "RoPE+H256 -> MXFP4 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 32,
+        "unfused_us": 91.075,
+        "fused_us": 2.03,
+        "speedup": 44.856
+      },
+      {
+        "operator": "RoPE+H256 -> NVFP4 4/6 KV-Cache (128x4)",
+        "regime": "decode_cg",
+        "tokens": 32,
+        "unfused_us": 80.502,
+        "fused_us": 1.933,
+        "speedup": 41.651
+      }
+    ],
+    "end_to_end_linear": [
+      {
+        "shape": "Prefill Attn/Hidden [4096, 2048 -> 2048]",
+        "M": 4096,
+        "K": 2048,
+        "N": 2048,
+        "bf16_us": 328.832,
+        "bf16_pure_linear_us": 189.312,
+        "blackwell_nvfp4_4o6": {
+          "unfused_us": 720.384,
+          "fused_us": 140.672,
+          "vs_unfused": 5.121,
+          "vs_bf16": 1.346
+        }
+      },
+      {
+        "shape": "Prefill MoE gate_up [4096, 2048 -> 1024]",
+        "M": 4096,
+        "K": 2048,
+        "N": 1024,
+        "bf16_us": 241.056,
+        "bf16_pure_linear_us": 104.768,
+        "blackwell_nvfp4_4o6": {
+          "unfused_us": 724.32,
+          "fused_us": 134.784,
+          "vs_unfused": 5.374,
+          "vs_bf16": 0.777
+        }
+      },
+      {
+        "shape": "Prefill MoE down    [4096,  512 -> 2048]",
+        "M": 4096,
+        "K": 512,
+        "N": 2048,
+        "bf16_us": 207.872,
+        "bf16_pure_linear_us": 72.416,
+        "blackwell_nvfp4_4o6": {
+          "unfused_us": 729.824,
+          "fused_us": 139.808,
+          "vs_unfused": 5.22,
+          "vs_bf16": 0.518
+        }
+      },
+      {
+        "shape": "Prefill Dense 4K    [4096, 4096 -> 4096]",
+        "M": 4096,
+        "K": 4096,
+        "N": 4096,
+        "bf16_us": 765.152,
+        "bf16_pure_linear_us": 623.936,
+        "blackwell_nvfp4_4o6": {
+          "unfused_us": 2202.848,
+          "fused_us": 220.864,
+          "vs_unfused": 9.974,
+          "vs_bf16": 2.825
+        }
+      },
+      {
+        "shape": "Decode  Attn/Hidden [  32, 2048 -> 2048]",
+        "M": 32,
+        "K": 2048,
+        "N": 2048,
+        "bf16_us": 7.206,
+        "bf16_pure_linear_us": 5.099,
+        "blackwell_nvfp4_4o6": {
+          "unfused_us": 64.595,
+          "fused_us": 7.674,
+          "vs_unfused": 8.418,
+          "vs_bf16": 0.665
+        }
+      }
+    ],
+    "vs_fouroversix": {
+      "skipped": "No module named 'fouroversix'"
+    }
+  }
+}

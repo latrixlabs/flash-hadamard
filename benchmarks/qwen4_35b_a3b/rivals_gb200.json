@@ -1,0 +1,290 @@
+{
+  "gpu": "NVIDIA GB200",
+  "compute_capability": "sm_100",
+  "torch_version": "2.15.0a0+fd23299d96.nv26.11",
+  "flash_hadamard_version": "0.5.0",
+  "rivals_detected": {
+    "transformer_engine": "2.21.0+7457e47d",
+    "te_rht_plus_4o6_supported": false,
+    "te_rht_plus_4o6_error": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2633 in function quantize_impl: Assertion failed: !this->with_rht. NVFP4 4over6 quantization does not support RHT.",
+    "torchao": "0.19.0+gitf104221c",
+    "flashinfer": "0.7.6.post1"
+  },
+  "track_a_nvfp4_prefill": [
+    {
+      "shape": "Qwen4 Hidden [4096 x 2048]",
+      "M": 4096,
+      "K": 2048,
+      "cold_l2": false,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse_static": 23.616,
+        "fh_h16_nvfp4_4o6_mse_dyn_amax": 69.6,
+        "fh_h16_nvfp4_rtn_static": 98.176,
+        "fh_h16_nvfp4_rtn_dyn_amax": 142.752,
+        "te_nvfp4_rht_rtn": 74.128,
+        "te_nvfp4_no_rht_4o6_mse": 91.456,
+        "te_nvfp4_no_rht_rtn": 51.728,
+        "torchao_nvfp4_no_had_triton": 126.992,
+        "unfused_h16_plus_torchao_triton": 118.16,
+        "torchao_nvfp4_no_had_cuda": 433.392,
+        "unfused_h16_plus_torchao_cuda": 420.496,
+        "flashinfer_nvfp4_rtn_no_had": 52.8,
+        "unfused_h16_plus_flashinfer_rtn": 52.16,
+        "flashinfer_nvfp4_4o6_mse_no_had": 38.768,
+        "unfused_h16_plus_flashinfer_4o6_mse": 46.48
+      }
+    },
+    {
+      "shape": "Qwen4 MoE K  [4096 x 512]",
+      "M": 4096,
+      "K": 512,
+      "cold_l2": false,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse_static": 19.312,
+        "fh_h16_nvfp4_4o6_mse_dyn_amax": 65.072,
+        "fh_h16_nvfp4_rtn_static": 34.176,
+        "fh_h16_nvfp4_rtn_dyn_amax": 69.728,
+        "te_nvfp4_rht_rtn": 73.12,
+        "te_nvfp4_no_rht_4o6_mse": 72.336,
+        "te_nvfp4_no_rht_rtn": 51.136,
+        "torchao_nvfp4_no_had_triton": 123.328,
+        "unfused_h16_plus_torchao_triton": 115.824,
+        "torchao_nvfp4_no_had_cuda": 429.968,
+        "unfused_h16_plus_torchao_cuda": 415.12,
+        "flashinfer_nvfp4_rtn_no_had": 52.016,
+        "unfused_h16_plus_flashinfer_rtn": 51.264,
+        "flashinfer_nvfp4_4o6_mse_no_had": 34.736,
+        "unfused_h16_plus_flashinfer_4o6_mse": 43.76
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096 x 4096]",
+      "M": 4096,
+      "K": 4096,
+      "cold_l2": false,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse_static": 30.656,
+        "fh_h16_nvfp4_4o6_mse_dyn_amax": 86.672,
+        "fh_h16_nvfp4_rtn_static": 187.408,
+        "fh_h16_nvfp4_rtn_dyn_amax": 235.808,
+        "te_nvfp4_rht_rtn": 73.216,
+        "te_nvfp4_no_rht_4o6_mse": 125.504,
+        "te_nvfp4_no_rht_rtn": 53.856,
+        "torchao_nvfp4_no_had_triton": 124.656,
+        "unfused_h16_plus_torchao_triton": 116.384,
+        "torchao_nvfp4_no_had_cuda": 641.856,
+        "unfused_h16_plus_torchao_cuda": 650.672,
+        "flashinfer_nvfp4_rtn_no_had": 55.6,
+        "unfused_h16_plus_flashinfer_rtn": 52.784,
+        "flashinfer_nvfp4_4o6_mse_no_had": 51.024,
+        "unfused_h16_plus_flashinfer_4o6_mse": 59.2
+      }
+    },
+    {
+      "shape": "Cold-L2 128M [16384 x 4096]",
+      "M": 16384,
+      "K": 4096,
+      "cold_l2": true,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse_static": 80.512,
+        "fh_h16_nvfp4_4o6_mse_dyn_amax": 186.016,
+        "fh_h16_nvfp4_rtn_static": 715.424,
+        "fh_h16_nvfp4_rtn_dyn_amax": 822.944,
+        "te_nvfp4_rht_rtn": 85.056,
+        "te_nvfp4_no_rht_4o6_mse": 320.544,
+        "te_nvfp4_no_rht_rtn": 64.512,
+        "torchao_nvfp4_no_had_triton": 94.048,
+        "unfused_h16_plus_torchao_triton": 90.784,
+        "torchao_nvfp4_no_had_cuda": 2536.096,
+        "unfused_h16_plus_torchao_cuda": 2576.0,
+        "flashinfer_nvfp4_rtn_no_had": 50.208,
+        "unfused_h16_plus_flashinfer_rtn": 75.424,
+        "flashinfer_nvfp4_4o6_mse_no_had": 82.56,
+        "unfused_h16_plus_flashinfer_4o6_mse": 122.528
+      }
+    }
+  ],
+  "track_a_nvfp4_decode_cg": [
+    {
+      "M": 1,
+      "K": 2048,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse": 2.737,
+        "fh_h16_nvfp4_rtn": 18.687,
+        "fh_h32_mxfp4": 2.416,
+        "te_nvfp4_rht_rtn_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "te_nvfp4_no_rht_4o6_mse_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "te_nvfp4_no_rht_rtn_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "torchao_nvfp4_no_had_triton": 2.654,
+        "flashinfer_nvfp4_rtn_no_had": 1.508,
+        "flashinfer_nvfp4_4o6_mse_no_had": 2.106,
+        "flashinfer_mxfp4_no_had": 1.587
+      }
+    },
+    {
+      "M": 8,
+      "K": 2048,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse": 2.792,
+        "fh_h16_nvfp4_rtn": 18.862,
+        "fh_h32_mxfp4": 2.429,
+        "te_nvfp4_rht_rtn_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "te_nvfp4_no_rht_4o6_mse_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "te_nvfp4_no_rht_rtn_err": "/workspace/TransformerEngine/transformer_engine/pytorch/csrc/quantizer.cpp:2018 in function create_tensor: Assertion fai",
+        "torchao_nvfp4_no_had_triton": 2.716,
+        "flashinfer_nvfp4_rtn_no_had": 1.562,
+        "flashinfer_nvfp4_4o6_mse_no_had": 2.09,
+        "flashinfer_mxfp4_no_had": 1.583
+      }
+    },
+    {
+      "M": 32,
+      "K": 2048,
+      "timings_us": {
+        "fh_h16_nvfp4_4o6_mse": 2.744,
+        "fh_h16_nvfp4_rtn": 19.076,
+        "fh_h32_mxfp4": 2.422,
+        "te_nvfp4_rht_rtn": 6.902,
+        "te_nvfp4_no_rht_4o6_mse": 15.165,
+        "te_nvfp4_no_rht_rtn": 6.428,
+        "torchao_nvfp4_no_had_triton": 2.886,
+        "flashinfer_nvfp4_rtn_no_had": 1.52,
+        "flashinfer_nvfp4_4o6_mse_no_had": 2.073,
+        "flashinfer_mxfp4_no_had": 1.575
+      }
+    }
+  ],
+  "track_b_mxfp4_prefill": [
+    {
+      "shape": "Qwen4 Hidden [4096 x 2048]",
+      "M": 4096,
+      "K": 2048,
+      "cold_l2": false,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 19.088,
+        "torchao_mxfp4_no_had": 498.752,
+        "unfused_h32_plus_torchao_mxfp4": 500.56,
+        "flashinfer_mxfp4_no_had": 54.544,
+        "unfused_h32_plus_flashinfer_mxfp4": 54.816
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096 x 4096]",
+      "M": 4096,
+      "K": 4096,
+      "cold_l2": false,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 23.376,
+        "torchao_mxfp4_no_had": 670.944,
+        "unfused_h32_plus_torchao_mxfp4": 682.848,
+        "flashinfer_mxfp4_no_had": 55.44,
+        "unfused_h32_plus_flashinfer_mxfp4": 55.216
+      }
+    },
+    {
+      "shape": "Cold-L2 128M [16384 x 4096]",
+      "M": 16384,
+      "K": 4096,
+      "cold_l2": true,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 51.872,
+        "torchao_mxfp4_no_had": 2497.184,
+        "unfused_h32_plus_torchao_mxfp4": 2541.216,
+        "flashinfer_mxfp4_no_had": 65.568,
+        "unfused_h32_plus_flashinfer_mxfp4": 89.76
+      }
+    }
+  ],
+  "track_c_fused_vs_compiled_triton": [
+    {
+      "op": "MoE Gather+SwiGLU+Router+H16->NVFP4 4/6",
+      "timings_us": {
+        "fh_single_pass_moe_nvfp4_4o6": 28.224,
+        "compiled_moe_plus_fh_nvfp4_4o6": 64.256,
+        "compiled_moe_plus_te_nvfp4_rht_rtn": 110.608,
+        "compiled_moe_plus_te_nvfp4_no_rht_4o6_mse": 119.072,
+        "flashinfer_silu_mul_4o6_no_gather_no_had": 67.056,
+        "compiled_gather_plus_flashinfer_silu_mul_4o6_no_had": 104.592
+      }
+    },
+    {
+      "op": "MoE Gather+SwiGLU+Router+H32->MXFP4",
+      "timings_us": {
+        "fh_single_pass_moe_mxfp4": 28.528,
+        "compiled_moe_plus_fh_mxfp4": 71.632,
+        "compiled_moe_plus_torchao_mxfp4_no_had": 594.016
+      }
+    },
+    {
+      "op": "RoPE+H256->NVFP4 4/6 KV-Cache",
+      "timings_us": {
+        "fh_single_pass_rope_h256_nvfp4_4o6": 24.112,
+        "compiled_rope_plus_fh_h16_nvfp4_4o6": 61.088,
+        "compiled_rope_plus_te_nvfp4_rht_rtn": 103.2,
+        "compiled_rope_plus_te_nvfp4_no_rht_4o6_mse": 113.68
+      }
+    },
+    {
+      "op": "Res+RMSNorm+H128->FP8 1x128",
+      "timings_us": {
+        "fh_single_pass_res_rmsnorm_h128_fp8": 26.736,
+        "compiled_res_rmsnorm_plus_fh_h128_fp8": 57.904,
+        "compiled_res_rmsnorm_plus_te_fp8_no_had": 77.744,
+        "compiled_res_rmsnorm_plus_h128_plus_te_fp8": 90.432
+      }
+    }
+  ],
+  "track_d_end_to_end_scaled_mm": [
+    {
+      "shape": "Qwen4 Hidden [4096, 2048 -> 2048]",
+      "M": 4096,
+      "K": 2048,
+      "N": 2048,
+      "timings_us": {
+        "bf16_linear": 58.128,
+        "fh_mxfp4_h32_linear": 99.584,
+        "fh_nvfp4_h16_4o6_linear": 129.872,
+        "fh_nvfp4_h16_rtn_linear": 123.616,
+        "fh_nvfp4_h16_4o6_dyn_linear": 178.272,
+        "torchao_nvfp4_no_had_linear": 777.12,
+        "te_linear_nvfp4_rht_prequant": 208.352,
+        "te_linear_nvfp4_4o6_prequant": 205.904,
+        "te_linear_nvfp4_rtn_prequant": 194.72
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096, 4096 -> 4096]",
+      "M": 4096,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 131.52,
+        "fh_mxfp4_h32_linear": 105.696,
+        "fh_nvfp4_h16_4o6_linear": 131.696,
+        "fh_nvfp4_h16_rtn_linear": 234.8,
+        "fh_nvfp4_h16_4o6_dyn_linear": 184.448,
+        "torchao_nvfp4_no_had_linear": 1169.328,
+        "te_linear_nvfp4_rht_prequant": 210.896,
+        "te_linear_nvfp4_4o6_prequant": 211.552,
+        "te_linear_nvfp4_rtn_prequant": 194.4
+      }
+    },
+    {
+      "shape": "Dense 8K     [8192, 4096 -> 4096]",
+      "M": 8192,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 211.328,
+        "fh_mxfp4_h32_linear": 133.392,
+        "fh_nvfp4_h16_4o6_linear": 152.624,
+        "fh_nvfp4_h16_rtn_linear": 438.944,
+        "fh_nvfp4_h16_4o6_dyn_linear": 224.736,
+        "torchao_nvfp4_no_had_linear": 1707.408,
+        "te_linear_nvfp4_rht_prequant": 227.888,
+        "te_linear_nvfp4_4o6_prequant": 312.944,
+        "te_linear_nvfp4_rtn_prequant": 216.464
+      }
+    }
+  ]
+}

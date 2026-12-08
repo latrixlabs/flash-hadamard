@@ -447,8 +447,9 @@ def blackwell_nvfp4_linear(
     if _has_blackwell_fp4_scaled_mm(x_2d.device, mxfp4=False):
         a_fp4 = q_a.view(torch.float4_e2m1fn_x2)
         b_fp4_t = w_fp4_t.t().contiguous().view(torch.float4_e2m1fn_x2).t()
-        ga_t = torch.tensor([float(global_scale_a)], device=x_2d.device, dtype=torch.float32)
-        gb_t = torch.tensor([float(global_scale_b)], device=x_2d.device, dtype=torch.float32)
+        # Use torch.full (pure GPU fill, zero CPU->CUDA copy) so CUDA Graph capture succeeds cleanly.
+        ga_t = torch.full((1,), float(global_scale_a), device=x_2d.device, dtype=torch.float32)
+        gb_t = torch.full((1,), float(global_scale_b), device=x_2d.device, dtype=torch.float32)
         y_2d = F.scaled_mm(
             a_fp4,
             b_fp4_t,

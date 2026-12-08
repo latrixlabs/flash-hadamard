@@ -1,0 +1,29 @@
+{
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "c1_moe_nvfp4_cg": {
+    "fh_single_pass": 5.842,
+    "compiled_moe_plus_fh": 8.79,
+    "compiled_moe_plus_te_rht_rtn": 8.292,
+    "compiled_moe_plus_te_4o6_no_rht": 23.262,
+    "flashinfer_silu_mul_4o6_no_gather_no_had": 7.376,
+    "compiled_gather_plus_flashinfer_silu_mul_4o6": 11.31
+  },
+  "c1b_moe_mxfp4_cg": {
+    "fh_single_pass": 4.422,
+    "compiled_moe_plus_fh": 7.235,
+    "compiled_moe_plus_flashinfer_mxfp4_no_had": 7.425
+  },
+  "c2_rope_nvfp4_cg": {
+    "fh_single_pass_h256": 5.782,
+    "compiled_rope_plus_fh_h16": 12.152,
+    "compiled_rope_plus_te_rht_rtn": 7.776,
+    "compiled_rope_plus_te_4o6_no_rht": 21.702,
+    "compiled_rope_plus_flashinfer_4o6_no_had": 11.75
+  },
+  "c3_rmsnorm_fp8_cg": {
+    "fh_single_pass_h128": 11.606,
+    "compiled_rn_plus_fh_h128": 17.059,
+    "compiled_rn_plus_te_fp8_no_had": 18.03,
+    "compiled_rn_plus_h128_plus_te_fp8": 24.603
+  }
+}

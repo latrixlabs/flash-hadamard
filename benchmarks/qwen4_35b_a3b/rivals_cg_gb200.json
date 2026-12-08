@@ -1,0 +1,84 @@
+{
+  "gpu": "NVIDIA GB200",
+  "sm": "sm_100",
+  "producers_cg": [
+    {
+      "shape": "Qwen4 Hidden [4096 x 2048]",
+      "M": 4096,
+      "K": 2048,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 8.18,
+        "fh_h16_nvfp4_4o6_mse": 12.398,
+        "flashinfer_mxfp4_no_had": 5.806,
+        "unfused_h32_plus_flashinfer_mxfp4": 10.668,
+        "flashinfer_nvfp4_4o6_no_had": 12.25,
+        "unfused_h16_plus_flashinfer_4o6": 16.88,
+        "flashinfer_nvfp4_rtn_no_had": 5.993,
+        "te_nvfp4_rht_rtn": 12.268,
+        "te_nvfp4_no_rht_4o6_mse": 45.999,
+        "te_nvfp4_no_rht_rtn": 9.058
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096 x 4096]",
+      "M": 4096,
+      "K": 4096,
+      "timings_us": {
+        "fh_h32_mxfp4_128x4": 11.774,
+        "fh_h16_nvfp4_4o6_mse": 19.197,
+        "flashinfer_mxfp4_no_had": 9.862,
+        "unfused_h32_plus_flashinfer_mxfp4": 17.926,
+        "flashinfer_nvfp4_4o6_no_had": 23.44,
+        "unfused_h16_plus_flashinfer_4o6": 31.044,
+        "flashinfer_nvfp4_rtn_no_had": 9.986,
+        "te_nvfp4_rht_rtn": 14.277,
+        "te_nvfp4_no_rht_4o6_mse": 83.522,
+        "te_nvfp4_no_rht_rtn": 12.939
+      }
+    }
+  ],
+  "e2e_linear_cg": [
+    {
+      "shape": "Qwen4 Hidden [4096, 2048 -> 2048]",
+      "M": 4096,
+      "K": 2048,
+      "N": 2048,
+      "timings_us": {
+        "bf16_linear": 22.415,
+        "fh_mxfp4_h32_linear": 18.987,
+        "fh_nvfp4_h16_4o6_linear": 25.385,
+        "te_linear_nvfp4_rht_prequant": 26.35,
+        "te_linear_nvfp4_4o6_prequant": 62.758,
+        "te_linear_nvfp4_rtn_prequant": 25.58
+      }
+    },
+    {
+      "shape": "Dense 4K     [4096, 4096 -> 4096]",
+      "M": 4096,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 83.218,
+        "fh_mxfp4_h32_linear": 48.624,
+        "fh_nvfp4_h16_4o6_linear": 49.946,
+        "te_linear_nvfp4_rht_prequant": 46.775,
+        "te_linear_nvfp4_4o6_prequant": 122.382,
+        "te_linear_nvfp4_rtn_prequant": 49.476
+      }
+    },
+    {
+      "shape": "Dense 8K     [8192, 4096 -> 4096]",
+      "M": 8192,
+      "K": 4096,
+      "N": 4096,
+      "timings_us": {
+        "bf16_linear": 189.308,
+        "fh_mxfp4_h32_linear": 82.64,
+        "fh_nvfp4_h16_4o6_linear": 94.149,
+        "te_linear_nvfp4_rht_prequant": 87.872,
+        "te_linear_nvfp4_4o6_prequant": 219.956,
+        "te_linear_nvfp4_rtn_prequant": 86.518
+      }
+    }
+  ]
+}

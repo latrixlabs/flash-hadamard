@@ -31,7 +31,7 @@ Each panel shows how fast a library transforms a BF16 tensor that is not in cach
 | H100 SXM5 80GB | 1.05× | 2.67× |
 | B200 192GB | 1.75× | 5.14× |
 
-All three libraries are compiled natively for each GPU and timed in interleaved trials. The documentation has the [methodology](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/methodology) and the [results for all eight GPUs](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/results), including decode latency and the cases where another library is faster. The raw measurements are in [`benchmarks/fair_3way`](https://github.com/latrixlabs/flash-hadamard/tree/main/benchmarks/fair_3way).
+All three libraries are compiled natively for each GPU and timed in interleaved trials. The documentation has the [methodology](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/methodology), the [results for all eight GPUs](https://docs.latrixlabs.com/flash-hadamard/performance/comparison/results) (including decode latency and the cases where another library is faster), and our [Blackwell rival benchmarks & Qwen4-35B-A3B case study](https://docs.latrixlabs.com/flash-hadamard/performance/qwen4-35b-a3b) comparing against NVIDIA TransformerEngine 2.21 and FlashInfer 0.7.6 on GB200 and RTX 5090. The raw measurements are in [`benchmarks/fair_3way`](https://github.com/latrixlabs/flash-hadamard/tree/main/benchmarks/fair_3way) and [`benchmarks/qwen4_35b_a3b`](https://github.com/latrixlabs/flash-hadamard/tree/main/benchmarks/qwen4_35b_a3b).
 
 ## Supported GPUs
 

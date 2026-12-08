@@ -74,6 +74,7 @@ export const sections: DocSection[] = [
       },
       { text: 'Ada Lovelace', link: '/performance/ada-benchmarks' },
       { text: 'Ampere', link: '/performance/ampere-benchmarks' },
+      { text: 'Qwen4-35B-A3B & Blackwell Rivals', link: '/performance/qwen4-35b-a3b' },
     ],
   },
   {
