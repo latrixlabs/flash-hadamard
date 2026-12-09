@@ -30,7 +30,7 @@ from .catalog import (
 )
 from ._torch.custom_ops import _eager_extension, load_extension
 
-__version__ = "0.5.0.post3"
+__version__ = "0.5.1"
 
 QUANT_MODES: dict[str | None, tuple[int, int]] = {
     None: (0, 0),
@@ -104,14 +104,23 @@ def hadamard_transform(
             "hadamard_transform(..., in_place=True) is not supported when x.requires_grad is True"
         )
     # Preserve dispatcher semantics for tracing, autograd and Tensor subclasses.
-    # In particular, do not hide the registered fake and exact transpose-backward
-    # rules from Dynamo. Plain eager decode need not go through a boxed operator.
-    if (not torch.compiler.is_compiling() and type(x) is torch.Tensor and x.is_cuda
-            and not x.requires_grad and isinstance(catalog, str)):
+    # In particular, do not hide the registered fake, mutation (`Tensor(a!)`),
+    # and exact transpose-backward rules from Dynamo. Plain eager inference need
+    # not go through a boxed operator.
+    use_eager = (
+        not torch.compiler.is_compiling()
+        and type(x) is torch.Tensor
+        and x.is_cuda
+        and not x.requires_grad
+    )
+    if use_eager and isinstance(catalog, str):
         ops = _eager_extension()
         if catalog == "sylvester" and (factor is None or factor == 1):
             return ops.hadamard_pow2(x, scale, in_place, allow_pad)
+    elif use_eager and isinstance(catalog, torch.Tensor) and type(catalog) is torch.Tensor and not catalog.requires_grad:
+        ops = _eager_extension()
     else:
+        use_eager = False
         ops = load_extension()
     dim = x.shape[-1]
 
@@ -127,20 +136,28 @@ def hadamard_transform(
         padded = q * inner
         if not allow_pad and padded != dim:
             raise ValueError(f"dim={dim} is not {q} * 2^r (pass allow_pad=True to zero-pad)")
-        return ops.hadamard_kron(
-            x, hq_f32, hq_native, 0, _default_scale(padded, scale), transpose, in_place, allow_pad
-        )
+        sc = _default_scale(padded, scale)
+        if not use_eager and in_place:
+            ops.hadamard_kron_(x, hq_f32, hq_native, 0, sc, transpose, allow_pad)
+            return x
+        return ops.hadamard_kron(x, hq_f32, hq_native, 0, sc, transpose, in_place, allow_pad)
 
     q, inner = resolve_factor(dim, catalog, factor=factor, allow_pad=allow_pad)
     padded = q * inner
     sc = _default_scale(padded, scale)
 
     if q == 1:
+        if not use_eager and in_place:
+            ops.hadamard_pow2_(x, sc, allow_pad)
+            return x
         return ops.hadamard_pow2(x, sc, in_place, allow_pad)
 
     hq_f32 = get_hadamard_matrix(catalog, q, device=x.device, dtype=torch.float32)
     hq_native = get_hadamard_matrix(catalog, q, device=x.device, dtype=x.dtype)
     bid = builtin_catalog_id(catalog, q)
+    if not use_eager and in_place:
+        ops.hadamard_kron_(x, hq_f32, hq_native, bid, sc, transpose, allow_pad)
+        return x
     return ops.hadamard_kron(x, hq_f32, hq_native, bid, sc, transpose, in_place, allow_pad)
 
 
@@ -163,10 +180,14 @@ def block_hadamard_transform(
         raise RuntimeError(
             "block_hadamard_transform(..., in_place=True) is not supported when x.requires_grad is True"
         )
-    if not torch.compiler.is_compiling() and type(x) is torch.Tensor and x.is_cuda and not x.requires_grad:
-        ops = _eager_extension()
-    else:
-        ops = load_extension()
+    use_eager = (
+        not torch.compiler.is_compiling()
+        and type(x) is torch.Tensor
+        and x.is_cuda
+        and not x.requires_grad
+        and (not isinstance(matrix, torch.Tensor) or (type(matrix) is torch.Tensor and not matrix.requires_grad))
+    )
+    ops = _eager_extension() if use_eager else load_extension()
     sc = _default_scale(block_size, scale)
 
     if isinstance(matrix, torch.Tensor):
@@ -176,15 +197,24 @@ def block_hadamard_transform(
             )
         mat_f32 = matrix.to(device=x.device, dtype=torch.float32).contiguous()
         mat_native = matrix.to(device=x.device, dtype=x.dtype).contiguous()
+        if not use_eager and in_place:
+            ops.block_hadamard_(x, block_size, mat_f32, mat_native, sc, transpose)
+            return x
         return ops.block_hadamard(x, block_size, mat_f32, mat_native, sc, transpose, in_place)
 
     if matrix == "sylvester":
         if not is_power_of_two(block_size):
             raise ValueError(f"Sylvester block_size must be a power of 2, got {block_size}")
+        if not use_eager and in_place:
+            ops.block_hadamard_(x, block_size, None, None, sc, transpose)
+            return x
         return ops.block_hadamard(x, block_size, None, None, sc, transpose, in_place)
 
     mat_f32 = get_hadamard_matrix(matrix, block_size, device=x.device, dtype=torch.float32)
     mat_native = get_hadamard_matrix(matrix, block_size, device=x.device, dtype=x.dtype)
+    if not use_eager and in_place:
+        ops.block_hadamard_(x, block_size, mat_f32, mat_native, sc, transpose)
+        return x
     return ops.block_hadamard(x, block_size, mat_f32, mat_native, sc, transpose, in_place)
 
 
@@ -345,6 +375,10 @@ def rmsnorm_hadamard_quant(
         if sl is None:
             raise ValueError(f"Unsupported scale_layout={scale_layout!r}")
 
+    if residual_in_place and residual is not None and residual.requires_grad:
+        raise RuntimeError(
+            "rmsnorm_hadamard_quant(..., residual_in_place=True) is not supported when residual.requires_grad is True"
+        )
     if not torch.compiler.is_compiling():
         # The native entry checks the *exact* tensor types, device and grad
         # flags. Defer subclasses and training to the registered operator.
@@ -355,6 +389,22 @@ def rmsnorm_hadamard_quant(
         if result is not NotImplemented:
             return result
     ops = load_extension()
+
+    if residual is not None and residual_in_place:
+        q_out, scales = ops.rmsnorm_hadamard_quant_residual_(
+            x,
+            residual,
+            norm_weight,
+            signs,
+            int(hadamard_block_size),
+            qmode_int,
+            int(gs),
+            sm,
+            sl,
+            float(eps),
+            float(global_scale),
+        )
+        return q_out, scales, residual
 
     q_out, scales, res_out = ops.rmsnorm_hadamard_quant(
         x,
@@ -368,7 +418,7 @@ def rmsnorm_hadamard_quant(
         sl,
         float(eps),
         float(global_scale),
-        bool(residual_in_place),
+        False,
     )
     if residual is not None:
         return q_out, scales, res_out
@@ -436,7 +486,11 @@ def rope_hadamard_transform(
     (head_dim in {64, 128, 256}) -> Optional FP8 / MXFP4 / NVFP4 for Attention Q/K & KV-cache.
 
       - Forward  (inverse_rope=False): y = scale * H_D @ (RoPE(cos, +sin) @ x)
-      - Inverse  (inverse_rope=True):  y = RoPE(cos, -sin) @ (scale * H_D @ x)
+      - Adjoint  (inverse_rope=True):  y = RoPE(cos, -sin) @ (scale * H_D @ x)
+
+    Because H_D^2 = D * I, `inverse_rope=True` is always the exact transpose/adjoint for any
+    `scale`, and is the exact inverse whenever `scale_fwd * scale_inv == 1 / head_dim` (which
+    holds automatically for the default orthonormal `scale=None` = `1 / sqrt(head_dim)`).
 
     Accepts `cos`/`sin` of shape `[..., head_dim // 2]` (or HuggingFace doubled `[..., head_dim]`,
     automatically sliced to the first half). Supports exact autograd and `torch.compile(fullgraph=True)`.
@@ -552,6 +606,15 @@ def moe_swiglu_hadamard_quant(
     if qmode_int == 0:
         return out
     return out, scales
+
+
+# Eagerly register torch.ops.flash_hadamard.*, fake kernels, and autograd rules
+# when the compiled CUDA extension is available so cold `torch.compile(fullgraph=True)`
+# calls never trace `importlib.import_module` inside Dynamo.
+try:
+    load_extension()
+except (ImportError, OSError):
+    pass
 
 
 __all__ = [

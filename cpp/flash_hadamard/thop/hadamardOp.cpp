@@ -65,17 +65,13 @@ inline std::tuple<at::Tensor, int64_t, int64_t, int64_t> prepare_2d_input(const 
     return {x2d, rows, dim, x2d.stride(0)};
 }
 
-at::Tensor hadamard_pow2_cuda(
+at::Tensor hadamard_pow2_impl(
     const at::Tensor& x_in,
     double scale,
     bool in_place,
     bool allow_pad
 ) {
     TORCH_CHECK(x_in.is_cuda() && x_in.dim() >= 1, "flash_hadamard: expected CUDA tensor with rank >= 1");
-    if (x_in.numel() == 0) {
-        return in_place ? x_in : at::empty_like(x_in);
-    }
-
     const int64_t dim = x_in.size(-1);
     const int64_t padded_dim = allow_pad ? next_pow2(dim) : dim;
     if (!allow_pad) {
@@ -85,6 +81,10 @@ at::Tensor hadamard_pow2_cuda(
             " is not a power of 2 (pass allow_pad=True to opt in to zero-padding)"
         );
     }
+    if (x_in.numel() == 0) {
+        return in_place ? x_in : at::empty_like(x_in);
+    }
+
     // Flatten contiguous inputs logically, without creating Python-visible view
     // tensors. A 2D row-strided input also needs no copy.
     const bool row_strided = x_in.dim() == 2 && x_in.stride(1) == 1 && x_in.stride(0) >= dim;
@@ -112,6 +112,25 @@ at::Tensor hadamard_pow2_cuda(
     return out;
 }
 
+at::Tensor hadamard_pow2_cuda(
+    const at::Tensor& x_in,
+    double scale,
+    bool in_place,
+    bool allow_pad
+) {
+    TORCH_CHECK(!in_place,
+                "flash_hadamard::hadamard_pow2 is functional; call flash_hadamard::hadamard_pow2_ for in-place mutation");
+    return hadamard_pow2_impl(x_in, scale, /*in_place=*/false, allow_pad);
+}
+
+void hadamard_pow2_inplace_cuda(
+    at::Tensor& x_in,
+    double scale,
+    bool allow_pad
+) {
+    (void)hadamard_pow2_impl(x_in, scale, /*in_place=*/true, allow_pad);
+}
+
 // In the common Sylvester case we can also resolve the Python default scale
 // here. Keep the public allow_pad=False ValueError, even for zero-row batches.
 at::Tensor eager_pow2(const at::Tensor& x, std::optional<double> scale, bool in_place, bool allow_pad) {
@@ -122,10 +141,10 @@ at::Tensor eager_pow2(const at::Tensor& x, std::optional<double> scale, bool in_
             " is not a power of 2 for catalog='sylvester' (pass allow_pad=True to zero-pad)");
     }
     const double sc = scale ? *scale : 1.0 / std::sqrt(double(allow_pad ? next_pow2(dim) : dim));
-    return hadamard_pow2_cuda(x, sc, in_place, allow_pad);
+    return hadamard_pow2_impl(x, sc, in_place, allow_pad);
 }
 
-at::Tensor hadamard_kron_cuda(
+at::Tensor hadamard_kron_impl(
     const at::Tensor& x_in,
     const at::Tensor& hq_f32,
     const at::Tensor& hq_native,
@@ -135,11 +154,8 @@ at::Tensor hadamard_kron_cuda(
     bool in_place,
     bool allow_pad
 ) {
-    const auto orig_sizes = x_in.sizes().vec();
-    if (x_in.numel() == 0) {
-        return in_place ? x_in : at::empty_like(x_in);
-    }
-
+    TORCH_CHECK(x_in.is_cuda() && x_in.dim() >= 1,
+                "flash_hadamard::hadamard_kron: expected CUDA tensor with rank >= 1");
     TORCH_CHECK(hq_f32.is_cuda() && hq_f32.is_contiguous() && hq_f32.dim() == 2,
                 "flash_hadamard::hadamard_kron: hq_f32 must be contiguous 2D CUDA float32");
     TORCH_CHECK(hq_f32.scalar_type() == at::ScalarType::Float,
@@ -151,8 +167,10 @@ at::Tensor hadamard_kron_cuda(
     TORCH_CHECK(hq_native.scalar_type() == x_in.scalar_type(),
                 "flash_hadamard::hadamard_kron: hq_native dtype must match input dtype");
 
+    const auto orig_sizes = x_in.sizes().vec();
     const int64_t q = hq_f32.size(0);
     const int64_t dim = x_in.size(-1);
+    TORCH_CHECK(dim >= 1, "flash_hadamard::hadamard_kron: dim must be positive");
     const int64_t min_chunks = (dim + q - 1) / q;
     const int64_t inner_pow2 = next_pow2(min_chunks);
     const int64_t padded_dim = q * inner_pow2;
@@ -164,10 +182,14 @@ at::Tensor hadamard_kron_cuda(
         );
     }
     if (in_place) {
+        const bool row_strided_ok = (x_in.dim() == 2 && x_in.stride(1) == 1 && x_in.stride(0) >= dim);
         TORCH_CHECK(
-            x_in.stride(-1) == 1 && (x_in.dim() <= 2 || x_in.is_contiguous()),
-            "flash_hadamard::hadamard_kron: in_place=True requires contiguous input (or 2D row-strided with stride(-1)==1)"
+            row_strided_ok || x_in.is_contiguous(),
+            "flash_hadamard::hadamard_kron: in_place=True requires contiguous input or non-overlapping 2D row-strided input"
         );
+    }
+    if (x_in.numel() == 0) {
+        return in_place ? x_in : at::empty_like(x_in);
     }
 
     auto [x2d, rows, d, x_stride] = prepare_2d_input(x_in);
@@ -198,7 +220,34 @@ at::Tensor hadamard_kron_cuda(
     return in_place ? x_in : out2d.view(orig_sizes);
 }
 
-at::Tensor block_hadamard_cuda(
+at::Tensor hadamard_kron_cuda(
+    const at::Tensor& x_in,
+    const at::Tensor& hq_f32,
+    const at::Tensor& hq_native,
+    int64_t builtin_id,
+    double scale,
+    bool transpose,
+    bool in_place,
+    bool allow_pad
+) {
+    TORCH_CHECK(!in_place,
+                "flash_hadamard::hadamard_kron is functional; call flash_hadamard::hadamard_kron_ for in-place mutation");
+    return hadamard_kron_impl(x_in, hq_f32, hq_native, builtin_id, scale, transpose, /*in_place=*/false, allow_pad);
+}
+
+void hadamard_kron_inplace_cuda(
+    at::Tensor& x_in,
+    const at::Tensor& hq_f32,
+    const at::Tensor& hq_native,
+    int64_t builtin_id,
+    double scale,
+    bool transpose,
+    bool allow_pad
+) {
+    (void)hadamard_kron_impl(x_in, hq_f32, hq_native, builtin_id, scale, transpose, /*in_place=*/true, allow_pad);
+}
+
+at::Tensor block_hadamard_impl(
     const at::Tensor& x_in,
     int64_t block_size,
     c10::optional<at::Tensor> mat_f32_opt,
@@ -207,13 +256,11 @@ at::Tensor block_hadamard_cuda(
     bool transpose,
     bool in_place
 ) {
+    TORCH_CHECK(x_in.is_cuda() && x_in.dim() >= 1,
+                "flash_hadamard::block_hadamard: expected CUDA tensor with rank >= 1");
     const auto orig_sizes = x_in.sizes().vec();
-    if (x_in.numel() == 0) {
-        return in_place ? x_in : at::empty_like(x_in);
-    }
-
     const int64_t dim = x_in.size(-1);
-    TORCH_CHECK(block_size >= 2 && dim % block_size == 0,
+    TORCH_CHECK(dim >= 1 && block_size >= 2 && dim % block_size == 0,
                 "flash_hadamard::block_hadamard: dim=", dim, " must be divisible by block_size=", block_size);
 
     const float* mat_f32_ptr = nullptr;
@@ -238,10 +285,14 @@ at::Tensor block_hadamard_cuda(
     }
 
     if (in_place) {
+        const bool row_strided_ok = (x_in.dim() == 2 && x_in.stride(1) == 1 && x_in.stride(0) >= dim);
         TORCH_CHECK(
-            x_in.stride(-1) == 1 && (x_in.dim() <= 2 || x_in.is_contiguous()),
-            "flash_hadamard::block_hadamard: in_place=True requires contiguous input"
+            row_strided_ok || x_in.is_contiguous(),
+            "flash_hadamard::block_hadamard: in_place=True requires contiguous input or non-overlapping 2D row-strided input"
         );
+    }
+    if (x_in.numel() == 0) {
+        return in_place ? x_in : at::empty_like(x_in);
     }
 
     auto [x2d, rows, d, x_stride] = prepare_2d_input(x_in);
@@ -270,6 +321,31 @@ at::Tensor block_hadamard_cuda(
     return in_place ? x_in : out2d.view(orig_sizes);
 }
 
+at::Tensor block_hadamard_cuda(
+    const at::Tensor& x_in,
+    int64_t block_size,
+    c10::optional<at::Tensor> mat_f32_opt,
+    c10::optional<at::Tensor> mat_native_opt,
+    double scale,
+    bool transpose,
+    bool in_place
+) {
+    TORCH_CHECK(!in_place,
+                "flash_hadamard::block_hadamard is functional; call flash_hadamard::block_hadamard_ for in-place mutation");
+    return block_hadamard_impl(x_in, block_size, std::move(mat_f32_opt), std::move(mat_native_opt), scale, transpose, /*in_place=*/false);
+}
+
+void block_hadamard_inplace_cuda(
+    at::Tensor& x_in,
+    int64_t block_size,
+    c10::optional<at::Tensor> mat_f32_opt,
+    c10::optional<at::Tensor> mat_native_opt,
+    double scale,
+    bool transpose
+) {
+    (void)block_hadamard_impl(x_in, block_size, std::move(mat_f32_opt), std::move(mat_native_opt), scale, transpose, /*in_place=*/true);
+}
+
 std::tuple<at::Tensor, at::Tensor> fused_hadamard_cuda(
     const at::Tensor& x_in,
     c10::optional<at::Tensor> gate_opt,
@@ -285,9 +361,6 @@ std::tuple<at::Tensor, at::Tensor> fused_hadamard_cuda(
     const auto orig_sizes = x_in.sizes().vec();
     auto [x2d, rows, dim, x_stride] = prepare_2d_input(x_in);
     TORCH_CHECK(is_pow2(dim), "flash_hadamard::fused_hadamard: dim must be a power of 2, got ", dim);
-    if (rows == 0) {
-        return {at::empty_like(x_in), at::empty({0}, x_in.options().dtype(at::ScalarType::Float))};
-    }
 
     const void* gate_ptr = nullptr;
     int64_t gate_stride = 0;
@@ -339,7 +412,7 @@ std::tuple<at::Tensor, at::Tensor> fused_hadamard_cuda(
     auto alloc_swz = [&](int64_t num_groups, at::ScalarType st) {
         const int64_t pad_k = ((num_groups + 3) / 4) * 4;
         at::Tensor t = at::empty({pad_m, pad_k}, x2d.options().dtype(st));
-        if (pad_m != rows || pad_k != num_groups) {
+        if (rows > 0 && (pad_m != rows || pad_k != num_groups)) {
             check_cuda_error(cudaMemsetAsync(t.data_ptr(), 0, t.nbytes(), stream), "fused_hadamard_memset");
         }
         return t;
@@ -385,27 +458,29 @@ std::tuple<at::Tensor, at::Tensor> fused_hadamard_cuda(
         TORCH_CHECK(false, "flash_hadamard::fused_hadamard: unknown quant_mode ", quant_mode_int);
     }
 
-    fhad::FusedHadamardDesc desc{};
-    desc.x_ptr = x2d.data_ptr();
-    desc.gate_ptr = gate_ptr;
-    desc.signs_ptr = signs_ptr;
-    desc.perm_ptr = perm_ptr;
-    desc.out_ptr = out2d.data_ptr();
-    desc.scales_ptr = (qmode == fhad::QuantMode::NONE) ? nullptr : scales.data_ptr();
-    desc.rows = rows;
-    desc.dim = dim;
-    desc.x_row_stride = x_stride;
-    desc.gate_row_stride = gate_stride;
-    desc.out_row_stride = out2d.stride(0);
-    desc.scale = static_cast<float>(scale);
-    desc.dtype = to_fhad_dtype(x2d.scalar_type());
-    desc.quant_mode = qmode;
-    desc.group_size = static_cast<int32_t>(group_size);
-    desc.scale_mode = smode;
-    desc.scale_layout = slayout;
-    desc.global_scale = static_cast<float>(global_scale);
+    if (rows > 0) {
+        fhad::FusedHadamardDesc desc{};
+        desc.x_ptr = x2d.data_ptr();
+        desc.gate_ptr = gate_ptr;
+        desc.signs_ptr = signs_ptr;
+        desc.perm_ptr = perm_ptr;
+        desc.out_ptr = out2d.data_ptr();
+        desc.scales_ptr = (qmode == fhad::QuantMode::NONE) ? nullptr : scales.data_ptr();
+        desc.rows = rows;
+        desc.dim = dim;
+        desc.x_row_stride = x_stride;
+        desc.gate_row_stride = gate_stride;
+        desc.out_row_stride = out2d.stride(0);
+        desc.scale = static_cast<float>(scale);
+        desc.dtype = to_fhad_dtype(x2d.scalar_type());
+        desc.quant_mode = qmode;
+        desc.group_size = static_cast<int32_t>(group_size);
+        desc.scale_mode = smode;
+        desc.scale_layout = slayout;
+        desc.global_scale = static_cast<float>(global_scale);
 
-    check_cuda_error(fhad::launch_fused_hadamard(desc, stream), "fused_hadamard");
+        check_cuda_error(fhad::launch_fused_hadamard(desc, stream), "fused_hadamard");
+    }
 
     if (qmode == fhad::QuantMode::NONE || swz) {
         return {out2d.view(out_sizes), scales};
@@ -639,7 +714,7 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> rms_quant_impl(
     return {out_ret, scales_ret, res_ret};
 }
 
-std::tuple<at::Tensor, at::Tensor, at::Tensor> rmsnorm_hadamard_quant_cuda(
+std::tuple<at::Tensor, at::Tensor, at::Tensor> rmsnorm_hadamard_quant_eager(
     const at::Tensor& x, const c10::optional<at::Tensor>& residual,
     const c10::optional<at::Tensor>& weight, const c10::optional<at::Tensor>& signs,
     int64_t block, int64_t mode, int64_t group, int64_t smode, int64_t layout,
@@ -649,6 +724,34 @@ std::tuple<at::Tensor, at::Tensor, at::Tensor> rmsnorm_hadamard_quant_cuda(
     };
     return rms_quant_impl<true>(x, ptr(residual), ptr(weight), ptr(signs),
         block, mode, group, smode, layout, eps, gs, in_place);
+}
+
+std::tuple<at::Tensor, at::Tensor, at::Tensor> rmsnorm_hadamard_quant_cuda(
+    const at::Tensor& x, const c10::optional<at::Tensor>& residual,
+    const c10::optional<at::Tensor>& weight, const c10::optional<at::Tensor>& signs,
+    int64_t block, int64_t mode, int64_t group, int64_t smode, int64_t layout,
+    double eps, double gs, bool in_place) {
+    TORCH_CHECK(!in_place,
+                "flash_hadamard::rmsnorm_hadamard_quant is functional; "
+                "call flash_hadamard::rmsnorm_hadamard_quant_residual_ for in-place residual mutation");
+    auto ptr = [](const c10::optional<at::Tensor>& t) -> const at::Tensor* {
+        return t && t->defined() ? &*t : nullptr;
+    };
+    return rms_quant_impl<true>(x, ptr(residual), ptr(weight), ptr(signs),
+        block, mode, group, smode, layout, eps, gs, /*residual_in_place=*/false);
+}
+
+std::tuple<at::Tensor, at::Tensor> rmsnorm_hadamard_quant_residual_inplace_cuda(
+    const at::Tensor& x, at::Tensor& residual,
+    const c10::optional<at::Tensor>& weight, const c10::optional<at::Tensor>& signs,
+    int64_t block, int64_t mode, int64_t group, int64_t smode, int64_t layout,
+    double eps, double gs) {
+    auto ptr = [](const c10::optional<at::Tensor>& t) -> const at::Tensor* {
+        return t && t->defined() ? &*t : nullptr;
+    };
+    auto [q, s, _] = rms_quant_impl<false>(x, &residual, ptr(weight), ptr(signs),
+        block, mode, group, smode, layout, eps, gs, /*residual_in_place=*/true);
+    return {std::move(q), std::move(s)};
 }
 
 // Private positional call for plain eager inference. METH_FASTCALL lets
@@ -736,11 +839,11 @@ std::tuple<at::Tensor, at::Tensor> rope_hadamard_cuda(
     at::Tensor sin_c = sin_in.is_contiguous() ? sin_in : sin_in.contiguous();
 
     int64_t cos_row_stride = 0;
-    if (cos_c.numel() == half_dim) {
+    if (cos_c.numel() == half_dim && sin_c.numel() == half_dim) {
         cos_row_stride = 0;
     } else {
         TORCH_CHECK(cos_c.numel() == rows * half_dim && sin_c.numel() == rows * half_dim,
-                    "flash_hadamard::rope_hadamard: cos/sin must have shape [head_dim/2], [1, head_dim/2], or [rows, head_dim/2]");
+                    "flash_hadamard::rope_hadamard: cos and sin must both have shape [head_dim/2], [1, head_dim/2], or [rows, head_dim/2]");
         cos_row_stride = half_dim;
     }
 
@@ -902,6 +1005,8 @@ std::tuple<at::Tensor, at::Tensor> moe_fused_hadamard_cuda(
         idx_ptr = idx_c.data_ptr<int32_t>();
         num_routed = idx_c.size(0);
         has_indices = true;
+        TORCH_CHECK(num_routed == 0 || num_src_rows > 0,
+                    "flash_hadamard::moe_fused_hadamard: cannot gather non-empty token_indices from empty gate tensor");
     }
 
     at::Tensor rw_c;
@@ -1068,20 +1173,28 @@ std::tuple<at::Tensor, at::Tensor> moe_fused_hadamard_cuda(
 
 TORCH_LIBRARY(flash_hadamard, m) {
     m.def("hadamard_pow2(Tensor x, float scale, bool in_place, bool allow_pad) -> Tensor");
+    m.def("hadamard_pow2_(Tensor(a!) x, float scale, bool allow_pad) -> ()");
     m.def("hadamard_kron(Tensor x, Tensor hq_f32, Tensor hq_native, int builtin_id, float scale, bool transpose, bool in_place, bool allow_pad) -> Tensor");
+    m.def("hadamard_kron_(Tensor(a!) x, Tensor hq_f32, Tensor hq_native, int builtin_id, float scale, bool transpose, bool allow_pad) -> ()");
     m.def("block_hadamard(Tensor x, int block_size, Tensor? mat_f32, Tensor? mat_native, float scale, bool transpose, bool in_place) -> Tensor");
+    m.def("block_hadamard_(Tensor(a!) x, int block_size, Tensor? mat_f32, Tensor? mat_native, float scale, bool transpose) -> ()");
     m.def("fused_hadamard(Tensor x, Tensor? gate, Tensor? signs, Tensor? perm, float scale, int quant_mode, int group_size, int scale_mode=0, int scale_layout=0, float global_scale=1.0) -> (Tensor, Tensor)");
     m.def("rmsnorm_hadamard_quant(Tensor x, Tensor? residual, Tensor? norm_weight, Tensor? signs, int hadamard_block_size, int quant_mode, int group_size, int scale_mode, int scale_layout, float eps, float global_scale, bool residual_in_place) -> (Tensor, Tensor, Tensor)");
+    m.def("rmsnorm_hadamard_quant_residual_(Tensor x, Tensor(a!) residual, Tensor? norm_weight, Tensor? signs, int hadamard_block_size, int quant_mode, int group_size, int scale_mode, int scale_layout, float eps, float global_scale) -> (Tensor, Tensor)");
     m.def("rope_hadamard(Tensor x, Tensor cos, Tensor sin, float scale, int quant_mode, int group_size, int scale_mode, int scale_layout, float global_scale, bool interleaved, bool inverse_rope) -> (Tensor, Tensor)");
     m.def("moe_fused_hadamard(Tensor gate, Tensor? up, Tensor? token_indices, Tensor? router_weights, Tensor? signs, int hadamard_block_size, float scale, int quant_mode, int group_size, int scale_mode, int scale_layout, float global_scale) -> (Tensor, Tensor)");
 }
 
 TORCH_LIBRARY_IMPL(flash_hadamard, CUDA, m) {
     m.impl("hadamard_pow2", &hadamard_pow2_cuda);
+    m.impl("hadamard_pow2_", &hadamard_pow2_inplace_cuda);
     m.impl("hadamard_kron", &hadamard_kron_cuda);
+    m.impl("hadamard_kron_", &hadamard_kron_inplace_cuda);
     m.impl("block_hadamard", &block_hadamard_cuda);
+    m.impl("block_hadamard_", &block_hadamard_inplace_cuda);
     m.impl("fused_hadamard", &fused_hadamard_cuda);
     m.impl("rmsnorm_hadamard_quant", &rmsnorm_hadamard_quant_cuda);
+    m.impl("rmsnorm_hadamard_quant_residual_", &rmsnorm_hadamard_quant_residual_inplace_cuda);
     m.impl("rope_hadamard", &rope_hadamard_cuda);
     m.impl("moe_fused_hadamard", &moe_fused_hadamard_cuda);
 }
@@ -1097,13 +1210,13 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     if (!rms_call) throw pybind11::error_already_set();
     m.add_object("_rms_quant", pybind11::reinterpret_steal<pybind11::object>(rms_call));
     m.def("hadamard_pow2", &eager_pow2);
-    m.def("hadamard_kron", &hadamard_kron_cuda);
-    m.def("block_hadamard", &block_hadamard_cuda);
+    m.def("hadamard_kron", &hadamard_kron_impl);
+    m.def("block_hadamard", &block_hadamard_impl);
     m.def("fused_hadamard", &fused_hadamard_cuda,
           pybind11::arg("x"), pybind11::arg("gate"), pybind11::arg("signs"), pybind11::arg("perm"),
           pybind11::arg("scale"), pybind11::arg("quant_mode"), pybind11::arg("group_size"),
           pybind11::arg("scale_mode") = 0, pybind11::arg("scale_layout") = 0, pybind11::arg("global_scale") = 1.0);
-    m.def("rmsnorm_hadamard_quant", &rmsnorm_hadamard_quant_cuda);
+    m.def("rmsnorm_hadamard_quant", &rmsnorm_hadamard_quant_eager);
     m.def("rope_hadamard", &rope_hadamard_cuda);
     m.def("moe_fused_hadamard", &moe_fused_hadamard_cuda);
 }

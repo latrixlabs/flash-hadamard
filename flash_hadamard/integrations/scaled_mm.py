@@ -113,6 +113,21 @@ def quantize_weight_fp8_block128(
     return w_fp8_nk.t(), scales_nk.contiguous().t()
 
 
+def _align_scale_b_for_scaled_mm(scales_b_t: torch.Tensor) -> torch.Tensor:
+    """Pad col-major BlockWise128x128 scale_b [K//128, N//128] to 4-row alignment when needed.
+
+    PyTorch 2.15 cuBLASLt BlockWise128x128 requires scale_b.shape[0] % 4 == 0
+    (16-byte TMA alignment along K//128). Zero-copy no-op when K % 512 == 0.
+    """
+    kb, nb = scales_b_t.shape
+    if (kb % 4) == 0:
+        return scales_b_t
+    kb_pad = ((kb + 3) // 4) * 4
+    sb_pad = torch.ones((nb, kb_pad), device=scales_b_t.device, dtype=scales_b_t.dtype).t()
+    sb_pad[:kb].copy_(scales_b_t)
+    return sb_pad
+
+
 def deepgemm_fp8_linear(
     x: torch.Tensor,
     w_fp8_t: torch.Tensor,
@@ -159,6 +174,7 @@ def deepgemm_fp8_linear(
         res_out_2d = None
 
     if _has_blockwise_scaled_mm(x_2d.device):
+        scales_b_mm = _align_scale_b_for_scaled_mm(scales_b_t)
         # cuBLASLt BlockWise1x128 requires M % 4 == 0 and scale_a stride (1, M_eff),
         # matching DeepGEMM MN-major's 16-byte TMA row alignment (aligned_M = ceil(M/4)*4).
         if (M % 4) == 0 and sa_mn.stride(1) == M:
@@ -167,7 +183,7 @@ def deepgemm_fp8_linear(
                 w_fp8_t,
                 scale_a=sa_mn,
                 scale_recipe_a=F.ScalingType.BlockWise1x128,
-                scale_b=scales_b_t,
+                scale_b=scales_b_mm,
                 scale_recipe_b=F.ScalingType.BlockWise128x128,
                 bias=bias,
                 output_dtype=output_dtype,
@@ -189,7 +205,7 @@ def deepgemm_fp8_linear(
                 w_fp8_t,
                 scale_a=sa_pad,
                 scale_recipe_a=F.ScalingType.BlockWise1x128,
-                scale_b=scales_b_t,
+                scale_b=scales_b_mm,
                 scale_recipe_b=F.ScalingType.BlockWise128x128,
                 bias=bias,
                 output_dtype=output_dtype,

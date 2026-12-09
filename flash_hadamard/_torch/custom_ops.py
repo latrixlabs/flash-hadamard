@@ -61,7 +61,15 @@ def _register_fake_and_autograd() -> None:
     # ---- Fake (Meta) kernels for torch.compile(fullgraph=True) & torch.export ----
     @torch.library.register_fake("flash_hadamard::hadamard_pow2")
     def _fake_pow2(x: torch.Tensor, scale: float, in_place: bool, allow_pad: bool) -> torch.Tensor:
-        return x if in_place else torch.empty_like(x)
+        if in_place:
+            raise RuntimeError(
+                "flash_hadamard::hadamard_pow2 is functional; use flash_hadamard::hadamard_pow2_ for in-place mutation"
+            )
+        return torch.empty_like(x)
+
+    @torch.library.register_fake("flash_hadamard::hadamard_pow2_")
+    def _fake_pow2_inplace(x: torch.Tensor, scale: float, allow_pad: bool) -> None:
+        return None
 
     @torch.library.register_fake("flash_hadamard::hadamard_kron")
     def _fake_kron(
@@ -74,7 +82,23 @@ def _register_fake_and_autograd() -> None:
         in_place: bool,
         allow_pad: bool,
     ) -> torch.Tensor:
-        return x if in_place else torch.empty_like(x)
+        if in_place:
+            raise RuntimeError(
+                "flash_hadamard::hadamard_kron is functional; use flash_hadamard::hadamard_kron_ for in-place mutation"
+            )
+        return torch.empty_like(x)
+
+    @torch.library.register_fake("flash_hadamard::hadamard_kron_")
+    def _fake_kron_inplace(
+        x: torch.Tensor,
+        hq_f32: torch.Tensor,
+        hq_native: torch.Tensor,
+        builtin_id: int,
+        scale: float,
+        transpose: bool,
+        allow_pad: bool,
+    ) -> None:
+        return None
 
     @torch.library.register_fake("flash_hadamard::block_hadamard")
     def _fake_block(
@@ -86,7 +110,22 @@ def _register_fake_and_autograd() -> None:
         transpose: bool,
         in_place: bool,
     ) -> torch.Tensor:
-        return x if in_place else torch.empty_like(x)
+        if in_place:
+            raise RuntimeError(
+                "flash_hadamard::block_hadamard is functional; use flash_hadamard::block_hadamard_ for in-place mutation"
+            )
+        return torch.empty_like(x)
+
+    @torch.library.register_fake("flash_hadamard::block_hadamard_")
+    def _fake_block_inplace(
+        x: torch.Tensor,
+        block_size: int,
+        mat_f32: torch.Tensor | None,
+        mat_native: torch.Tensor | None,
+        scale: float,
+        transpose: bool,
+    ) -> None:
+        return None
 
     @torch.library.register_fake("flash_hadamard::fused_hadamard")
     def _fake_fused(
@@ -141,21 +180,12 @@ def _register_fake_and_autograd() -> None:
             return out, sc
         raise ValueError(f"Unknown quant_mode {quant_mode}")
 
-    @torch.library.register_fake("flash_hadamard::rmsnorm_hadamard_quant")
-    def _fake_rmsnorm_hadamard_quant(
+    def _fake_rmsnorm_outputs(
         x: torch.Tensor,
-        residual: torch.Tensor | None,
-        norm_weight: torch.Tensor | None,
-        signs: torch.Tensor | None,
-        hadamard_block_size: int,
         quant_mode: int,
         group_size: int,
-        scale_mode: int,
         scale_layout: int,
-        eps: float,
-        global_scale: float,
-        residual_in_place: bool,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         out_shape = list(x.shape)
         scale_shape = list(x.shape)
         dim = x.shape[-1]
@@ -199,12 +229,50 @@ def _register_fake_and_autograd() -> None:
                 scales = torch.empty(scale_shape, device=x.device, dtype=torch.float8_e4m3fn)
         else:
             raise ValueError(f"Unknown quant_mode {quant_mode}")
+        return out, scales
 
+    @torch.library.register_fake("flash_hadamard::rmsnorm_hadamard_quant")
+    def _fake_rmsnorm_hadamard_quant(
+        x: torch.Tensor,
+        residual: torch.Tensor | None,
+        norm_weight: torch.Tensor | None,
+        signs: torch.Tensor | None,
+        hadamard_block_size: int,
+        quant_mode: int,
+        group_size: int,
+        scale_mode: int,
+        scale_layout: int,
+        eps: float,
+        global_scale: float,
+        residual_in_place: bool,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if residual_in_place:
+            raise RuntimeError(
+                "flash_hadamard::rmsnorm_hadamard_quant is functional; "
+                "use flash_hadamard::rmsnorm_hadamard_quant_residual_ for in-place residual mutation"
+            )
+        out, scales = _fake_rmsnorm_outputs(x, quant_mode, group_size, scale_layout)
         if residual is not None:
-            res_out = residual if residual_in_place else torch.empty_like(x)
+            res_out = torch.empty_like(x)
         else:
             res_out = torch.empty((0,), device=x.device, dtype=x.dtype)
         return out, scales, res_out
+
+    @torch.library.register_fake("flash_hadamard::rmsnorm_hadamard_quant_residual_")
+    def _fake_rmsnorm_hadamard_quant_residual_inplace(
+        x: torch.Tensor,
+        residual: torch.Tensor,
+        norm_weight: torch.Tensor | None,
+        signs: torch.Tensor | None,
+        hadamard_block_size: int,
+        quant_mode: int,
+        group_size: int,
+        scale_mode: int,
+        scale_layout: int,
+        eps: float,
+        global_scale: float,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        return _fake_rmsnorm_outputs(x, quant_mode, group_size, scale_layout)
 
     @torch.library.register_fake("flash_hadamard::rope_hadamard")
     def _fake_rope_hadamard(
@@ -389,6 +457,42 @@ def _register_fake_and_autograd() -> None:
 
     torch.library.register_autograd(
         "flash_hadamard::block_hadamard", _block_bwd, setup_context=_block_setup
+    )
+
+    def _fused_setup(ctx: Any, inputs: tuple[Any, ...], output: Any) -> None:
+        x, gate, signs, perm, scale, quant_mode, _, _, _, _ = inputs
+        ctx.scale = scale
+        ctx.quant_mode = quant_mode
+        ctx.save_for_backward(x if gate is not None else None, gate, signs, perm)
+
+    def _fused_bwd(ctx: Any, grad_out: torch.Tensor, grad_scales: torch.Tensor | None) -> tuple[Any, ...]:
+        if ctx.quant_mode != 0:
+            raise RuntimeError("Autograd for fused_hadamard_transform is only supported when quant=None")
+        x, gate, signs, perm = ctx.saved_tensors
+        # Forward: y = scale * H_D @ (signs * silu(gate) * x[perm])
+        du = torch.ops.flash_hadamard.hadamard_pow2(grad_out.contiguous(), ctx.scale, False, False)
+        if signs is not None:
+            du = du * signs.to(du.dtype)
+        grad_gate = None
+        if gate is not None:
+            g_f = gate.float()
+            sig = torch.sigmoid(g_f)
+            silu_g = g_f * sig
+            dsilu_g = sig * (1.0 + g_f * (1.0 - sig))
+            x_p = x.index_select(-1, perm.long()) if perm is not None else x
+            grad_gate = (du.float() * x_p.float() * dsilu_g).to(gate.dtype)
+            dv = (du.float() * silu_g).to(du.dtype)
+        else:
+            dv = du
+        if perm is not None:
+            grad_x = torch.zeros_like(dv)
+            grad_x.scatter_add_(-1, perm.long().expand_as(dv), dv)
+        else:
+            grad_x = dv
+        return grad_x, grad_gate, None, None, None, None, None, None, None, None
+
+    torch.library.register_autograd(
+        "flash_hadamard::fused_hadamard", _fused_bwd, setup_context=_fused_setup
     )
 
     def _rope_setup(ctx: Any, inputs: tuple[Any, ...], output: Any) -> None:

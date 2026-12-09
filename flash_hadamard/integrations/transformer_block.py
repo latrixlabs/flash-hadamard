@@ -10,7 +10,12 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 import flash_hadamard as fh
-from .scaled_mm import _has_blockwise_scaled_mm, deepgemm_fp8_linear, quantize_weight_fp8_block128
+from .scaled_mm import (
+    _align_scale_b_for_scaled_mm,
+    _has_blockwise_scaled_mm,
+    deepgemm_fp8_linear,
+    quantize_weight_fp8_block128,
+)
 
 
 class RotatedDeepSeekBlock(nn.Module):
@@ -131,16 +136,18 @@ class RotatedDeepSeekBlock(nn.Module):
                     sa_mm[:M].copy_(sa_mn)
                 slice_m = True
 
+            s_gate_mm = _align_scale_b_for_scaled_mm(self.s_gate_t)
+            s_up_mm = _align_scale_b_for_scaled_mm(self.s_up_t)
             gate = F.scaled_mm(
                 q_mm, self.w_gate_fp8_t,
                 scale_a=sa_mm, scale_recipe_a=F.ScalingType.BlockWise1x128,
-                scale_b=self.s_gate_t, scale_recipe_b=F.ScalingType.BlockWise128x128,
+                scale_b=s_gate_mm, scale_recipe_b=F.ScalingType.BlockWise128x128,
                 output_dtype=x.dtype,
             )
             up = F.scaled_mm(
                 q_mm, self.w_up_fp8_t,
                 scale_a=sa_mm, scale_recipe_a=F.ScalingType.BlockWise1x128,
-                scale_b=self.s_up_t, scale_recipe_b=F.ScalingType.BlockWise128x128,
+                scale_b=s_up_mm, scale_recipe_b=F.ScalingType.BlockWise128x128,
                 output_dtype=x.dtype,
             )
             if slice_m:

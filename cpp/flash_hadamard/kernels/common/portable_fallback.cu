@@ -284,39 +284,86 @@ __global__ void fused_fallback_kernel(const __grid_constant__ FusedHadamardDesc 
     for (int64_t row = blockIdx.x; row < d.rows; row += gridDim.x) {
         const int64_t o_base = row * d.out_row_stride;
 
-        // If FP8 with group_size > chunk (e.g. per-row FP8 for dim > 4096), find global row peak first.
-        double global_peak = 0.0;
-        const bool need_global_fp8_peak =
+        const bool is_wide_fp8 =
             (d.quant_mode == QuantMode::FP8_E4M3 && d.group_size > chunk);
-        if (need_global_fp8_peak) {
-            for (int c_out = 0; c_out < chunks; ++c_out) {
-                for (int j = tid; j < chunk; j += blockDim.x) {
-                    double acc = 0.0;
-                    for (int c_in = 0; c_in < chunks; ++c_in) {
-                        const double v = fused_prologue(d, row, c_in * chunk + j);
-                        const double sign = (__popc(c_out & c_in) & 1) ? -1.0 : 1.0;
-                        acc += sign * v;
+        if (is_wide_fp8) {
+            const int gs = d.group_size;
+            const int64_t num_groups = d.dim / gs;
+            const int chunks_per_group = gs / chunk;
+            for (int64_t g_idx = 0; g_idx < num_groups; ++g_idx) {
+                double group_peak = 0.0;
+                for (int cg = 0; cg < chunks_per_group; ++cg) {
+                    const int c_out = int(g_idx) * chunks_per_group + cg;
+                    for (int j = tid; j < chunk; j += blockDim.x) {
+                        double acc = 0.0;
+                        for (int c_in = 0; c_in < chunks; ++c_in) {
+                            const double v = fused_prologue(d, row, c_in * chunk + j);
+                            const double sign = (__popc(c_out & c_in) & 1) ? -1.0 : 1.0;
+                            acc += sign * v;
+                        }
+                        smem[j] = acc;
                     }
-                    smem[j] = acc;
+                    __syncthreads();
+                    smem_fwht(smem, chunk);
+                    double local_p = 0.0;
+                    for (int j = tid; j < chunk; j += blockDim.x) {
+                        local_p = fmax(local_p, fabs(smem[j] * double(d.scale)));
+                    }
+                    local_p = warp_max(local_p, 32);
+                    if (lane == 0) warp_red[warp] = local_p;
+                    __syncthreads();
+                    if (tid == 0) {
+                        double p = 0.0;
+                        for (int w = 0; w < 8; ++w) p = fmax(p, warp_red[w]);
+                        warp_red[0] = fmax(group_peak, p);
+                    }
+                    __syncthreads();
+                    group_peak = warp_red[0];
+                    __syncthreads();
                 }
-                __syncthreads();
-                smem_fwht(smem, chunk);
-                double local_p = 0.0;
-                for (int j = tid; j < chunk; j += blockDim.x) {
-                    local_p = fmax(local_p, fabs(smem[j] * double(d.scale)));
+
+                float sc_f32 = 0.0f;
+                uint8_t sc_u8 = 0u;
+                if (d.scale_mode == ScaleMode::UE8M0_POW2) {
+                    sc_u8 = ue8m0_fp8_ceil_f64(group_peak);
+                    sc_f32 = sc_u8 ? __uint_as_float(uint32_t(sc_u8) << 23) : 0.0f;
+                } else {
+                    sc_f32 = float(fmax(group_peak / 448.0, 1e-12));
                 }
-                local_p = warp_max(local_p, 32);
-                if (lane == 0) warp_red[warp] = local_p;
-                __syncthreads();
                 if (tid == 0) {
-                    double p = 0.0;
-                    for (int w = 0; w < 8; ++w) p = fmax(p, warp_red[w]);
-                    warp_red[0] = fmax(global_peak, p);
+                    if (d.scale_layout == ScaleLayout::BLACKWELL_SWIZZLED_128x4) {
+                        const int64_t off = swizzle_128x4_offset(row, g_idx, num_groups);
+                        static_cast<uint8_t*>(d.scales_ptr)[off] = sc_u8;
+                    } else {
+                        static_cast<float*>(d.scales_ptr)[row * num_groups + g_idx] = sc_f32;
+                    }
                 }
-                __syncthreads();
-                global_peak = warp_red[0];
-                __syncthreads();
+
+                for (int cg = 0; cg < chunks_per_group; ++cg) {
+                    const int c_out = int(g_idx) * chunks_per_group + cg;
+                    const int base_col = c_out * chunk;
+                    for (int j = tid; j < chunk; j += blockDim.x) {
+                        double acc = 0.0;
+                        for (int c_in = 0; c_in < chunks; ++c_in) {
+                            const double v = fused_prologue(d, row, c_in * chunk + j);
+                            const double sign = (__popc(c_out & c_in) & 1) ? -1.0 : 1.0;
+                            acc += sign * v;
+                        }
+                        smem[j] = acc;
+                    }
+                    __syncthreads();
+                    smem_fwht(smem, chunk);
+                    for (int j = tid; j < chunk; j += blockDim.x) {
+                        const double h = smem[j] * double(d.scale);
+                        const __nv_fp8_e4m3 qv = (d.scale_mode == ScaleMode::UE8M0_POW2 && sc_u8 == 0)
+                                                     ? __nv_fp8_e4m3(0.0f)
+                                                     : __nv_fp8_e4m3(float(h / double(sc_f32)));
+                        static_cast<__nv_fp8_e4m3*>(d.out_ptr)[o_base + base_col + j] = qv;
+                    }
+                    __syncthreads();
+                }
             }
+            continue;
         }
 
         for (int c_out = 0; c_out < chunks; ++c_out) {
@@ -340,31 +387,7 @@ __global__ void fused_fallback_kernel(const __grid_constant__ FusedHadamardDesc 
             } else if (d.quant_mode == QuantMode::FP8_E4M3) {
                 const int gs = d.group_size;
                 const int64_t num_groups = d.dim / gs;
-                if (gs > chunk) {
-                    float sc_f32 = 0.0f;
-                    uint8_t sc_u8 = 0u;
-                    if (d.scale_mode == ScaleMode::UE8M0_POW2) {
-                        sc_u8 = ue8m0_fp8_ceil_f64(global_peak);
-                        sc_f32 = sc_u8 ? __uint_as_float(uint32_t(sc_u8) << 23) : 0.0f;
-                    } else {
-                        sc_f32 = float(fmax(global_peak / 448.0, 1e-12));
-                    }
-                    if (c_out == 0 && tid == 0) {
-                        if (d.scale_layout == ScaleLayout::BLACKWELL_SWIZZLED_128x4) {
-                            const int64_t off = swizzle_128x4_offset(row, 0, num_groups);
-                            static_cast<uint8_t*>(d.scales_ptr)[off] = sc_u8;
-                        } else {
-                            static_cast<float*>(d.scales_ptr)[row] = sc_f32;
-                        }
-                    }
-                    for (int j = tid; j < chunk; j += blockDim.x) {
-                        const double h = smem[j] * double(d.scale);
-                        const __nv_fp8_e4m3 qv = (d.scale_mode == ScaleMode::UE8M0_POW2 && sc_u8 == 0)
-                                                     ? __nv_fp8_e4m3(0.0f)
-                                                     : __nv_fp8_e4m3(float(h / double(sc_f32)));
-                        static_cast<__nv_fp8_e4m3*>(d.out_ptr)[o_base + base_col + j] = qv;
-                    }
-                } else {
+                {
                     const int ng_chunk = chunk / gs;
                     for (int g = 0; g < ng_chunk; ++g) {
                         const int g_off = g * gs;
@@ -429,8 +452,11 @@ __global__ void fused_fallback_kernel(const __grid_constant__ FusedHadamardDesc 
             } else if (d.quant_mode == QuantMode::NVFP4) {
                 const int64_t num_groups = d.dim / 16;
                 const double gs = fmax(double(d.global_scale), 1e-12);
-                for (int j = tid; j < chunk; j += blockDim.x) {
-                    const double h = smem[j] * double(d.scale);
+                // Keep all 32 warp lanes active even when chunk == 16 so __shfl_xor_sync(0xffffffffu) is synccheck-clean.
+                const int loop_end = (chunk + 31) & ~31;
+                for (int j = tid; j < loop_end; j += blockDim.x) {
+                    const bool valid = (j < chunk);
+                    const double h = valid ? (smem[j] * double(d.scale)) : 0.0;
                     const double peak = warp_max(fabs(h), 16);
                     const __nv_fp8_e4m3 b6(float(fmax(peak / (6.0 * gs), 1e-6)));
                     const double eff6 = fmax(double(float(b6)) * gs, 1e-12);
@@ -453,10 +479,10 @@ __global__ void fused_fallback_kernel(const __grid_constant__ FusedHadamardDesc 
                     }
                     const int other = __shfl_xor_sync(0xffffffffu, q, 1);
                     const int col = base_col + j;
-                    if ((j & 1) == 0) {
+                    if (valid && (j & 1) == 0) {
                         static_cast<uint8_t*>(d.out_ptr)[o_base + (col >> 1)] = uint8_t(q | (other << 4));
                     }
-                    if ((j & 15) == 0) {
+                    if (valid && (j & 15) == 0) {
                         const int64_t g_idx = col >> 4;
                         const int64_t s_off = (d.scale_layout == ScaleLayout::BLACKWELL_SWIZZLED_128x4)
                                                   ? swizzle_128x4_offset(row, g_idx, num_groups)

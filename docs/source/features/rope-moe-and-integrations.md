@@ -8,10 +8,10 @@ This page covers the two operators for serving, `rope_hadamard_transform` and `m
 
 $$
 \text{Forward: } y = s \cdot H_D \big(\text{RoPE}(\cos, +\sin)\, x\big) \qquad
-\text{Inverse / Adjoint: } y = \text{RoPE}(\cos, -\sin)\big(s \cdot H_D\, x\big)
+\text{Adjoint: } y = \text{RoPE}(\cos, -\sin)\big(s \cdot H_D\, x\big)
 $$
 
-Because $H_D^T = H_D$ and $\text{RoPE}(\cos, \sin)^T = \text{RoPE}(\cos, -\sin)$, `inverse_rope=True` gives both the inverse and the backward pass, in one kernel launch.
+Because $H_D^T = H_D$ and $\text{RoPE}(\cos, \sin)^T = \text{RoPE}(\cos, -\sin)$, `inverse_rope=True` always computes the exact adjoint (transpose) for any `scale`, so `.backward()` uses it in one kernel launch. Since the unnormalized Sylvester matrix satisfies $H_D^2 = D \cdot I$, applying `inverse_rope=True` after the forward pass yields $(s_{\text{fwd}} \cdot s_{\text{inv}} \cdot D)\, x$: it is the **exact inverse** whenever $s_{\text{fwd}} \cdot s_{\text{inv}} = 1 / D$ — in particular with the default orthonormal `scale=None` ($s = 1 / \sqrt{D}$), or by passing `scale=1.0 / (D * s_fwd)` when using a custom forward scale.
 
 ```python
 import torch

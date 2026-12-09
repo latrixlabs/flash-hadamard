@@ -139,7 +139,7 @@ flash_hadamard.rope_hadamard_transform(
 ) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]
 ```
 
-RoPE (NeoX split-half or interleaved) followed by a block transform (`head_dim ∈ {64, 128, 256}`), in one pass and without shared memory, with optional FP8, MXFP4 or NVFP4 quantization for the KV cache. `inverse_rope=True` computes $\text{RoPE}(\cos, -\sin)(s \cdot H_D\, x)$, which is both the inverse and the adjoint; `.backward()` uses it.
+RoPE (NeoX split-half or interleaved) followed by a block transform (`head_dim ∈ {64, 128, 256}`), in one pass and without shared memory, with optional FP8, MXFP4 or NVFP4 quantization for the KV cache. `inverse_rope=True` computes $\text{RoPE}(\cos, -\sin)(s \cdot H_D\, x)$, which is always the exact adjoint (used by `.backward()`) and is the exact inverse whenever $s_{\text{fwd}} \cdot s_{\text{inv}} = 1 / D$ (including the default `scale=None` = $1 / \sqrt{D}$).
 
 ## `moe_swiglu_hadamard_quant`
 

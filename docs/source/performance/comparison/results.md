@@ -56,7 +56,7 @@ The results follow the memory bandwidth of each GPU.
 - HadaCore slows down above dimension 4096 on Hopper. At 32K on H100 SXM5 it reaches 1,779 GB/s against 2,789 GB/s for flash-hadamard (1.57×), and on GH200 the gap is 1.79×. On B200 it is slower at every dimension: 3,843 GB/s at dimensions 16 to 512 and 2,058 GB/s at 32K, against 6,426–6,620 GB/s for flash-hadamard (1.75× in the geometric mean, 3.16× at 32K).
 - fast-hadamard-transform does not use Tensor Cores and stays far below the memory rate: 1,209–1,622 GB/s at 32K, which is 2.09×–4.05× behind flash-hadamard.
 
-**Small-batch decode.** Even where prefill is bound by memory, CUDA Graph decode at 1, 4, 16 and 64 rows is 1.36×–1.62× faster than HadaCore and 1.76×–1.93× faster than fast-hadamard-transform on all 8 GPUs. A small batch is split across blocks, so a single row still uses every SM.
+**Small-batch decode.** Even where prefill is bound by memory, CUDA Graph decode at 1, 4, 16 and 64 rows is 1.36×–1.62× faster than HadaCore and 1.76×–1.96× faster than fast-hadamard-transform on all 8 GPUs. A small batch is split across blocks, so a single row still uses every SM.
 
 ![Decode latency and non-power-of-two sizes](../../_static/charts/3way_decode_and_kron.svg)
 

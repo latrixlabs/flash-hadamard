@@ -116,7 +116,7 @@ __global__ __launch_bounds__(128) void sm100_fused_rank4096_kernel(
     // Internal factor: 0.5f (H_4) * 0.25f (h0) * 1.0f (h1) = 0.125f -> restore with 8.0f * scale
     const float eff_scale = scale * 8.0f;
     const float gs = fmaxf(global_scale, 1e-12f);
-    const float inv_6gs = __fdividef(eff_scale, 6.0f * gs);
+    const float inv_6gs = __fdividef(fabsf(eff_scale), 6.0f * gs);
 
     for (int64_t row = blockIdx.x; row < rows; row += gridDim.x) {
         const uint4* xr = x + row * 512;

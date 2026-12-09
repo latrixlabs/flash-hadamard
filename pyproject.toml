@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "flash-hadamard"
-version = "0.5.0.post3"
+version = "0.5.1"
 description = "Hadamard transforms with fused FP8, MXFP4 and NVFP4 quantization for PyTorch and C++/CUDA"
 readme = "README.md"
 requires-python = ">=3.10"

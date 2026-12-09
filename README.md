@@ -50,12 +50,12 @@ One wheel covers all of them and picks the kernels for the GPU it runs on. Other
 pip install --no-build-isolation flash-hadamard
 ```
 
-Downloads a prebuilt wheel matching your Python, PyTorch, and CUDA versions from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) when available, and falls back to building from source otherwise.
+Downloads a prebuilt wheel matching your Python, PyTorch, and CUDA versions from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1) when available, and falls back to building from source otherwise.
 
-You can also install a prebuilt wheel directly from [GitHub Releases (`v0.5.0`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) without needing a local CUDA Toolkit (`nvcc` / `CUDA_HOME`), for example on Linux `x86_64` with Python 3.12, PyTorch 2.12, and CUDA 13:
+You can also install a prebuilt wheel directly from [GitHub Releases (`v0.5.1`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1) without needing a local CUDA Toolkit (`nvcc` / `CUDA_HOME`), for example on Linux `x86_64` with Python 3.12, PyTorch 2.12, and CUDA 13:
 
 ```bash
-pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.0/flash_hadamard-0.5.0%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
+pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.1/flash_hadamard-0.5.1%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
 ```
 
 Set `FLASH_HADAMARD_FORCE_BUILD=1` to build from source unconditionally. Requires Linux, Python 3.10 or later, and a CUDA build of PyTorch 2.4 or later. See [Build & Installation](https://docs.latrixlabs.com/flash-hadamard/installation/build-from-source) for the full wheel matrix, source builds, and the standalone C++ library.
@@ -82,7 +82,7 @@ q, scales, residual = fh.rmsnorm_hadamard_quant(
 )
 ```
 
-The [Quick Start](https://docs.latrixlabs.com/flash-hadamard/quick-start-guide) walks through these with their output, and [`examples/`](https://github.com/latrixlabs/flash-hadamard/tree/main/examples) has five runnable scripts.
+The [Quick Start](https://docs.latrixlabs.com/flash-hadamard/quick-start-guide) walks through these with their output, and [`examples/`](https://github.com/latrixlabs/flash-hadamard/tree/main/examples) has seven runnable scripts.
 
 ## Operators
 
@@ -104,7 +104,7 @@ The [operator reference](https://docs.latrixlabs.com/flash-hadamard/reference/py
   author  = {K{\"u}lt{\"u}r, Hamza Yi{\u{g}}it and Sat{\i}lm{\i}{\c{s}}, Talha},
   title   = {flash-hadamard: Hadamard transforms with fused quantization for LLM inference},
   year    = {2026},
-  version = {0.5.0},
+  version = {0.5.1},
   url     = {https://github.com/latrixlabs/flash-hadamard}
 }
 ```

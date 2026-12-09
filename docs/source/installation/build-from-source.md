@@ -14,7 +14,7 @@ flash-hadamard builds in two ways: as a PyTorch extension, and as a standalone C
 
 ## PyTorch install
 
-Prebuilt wheels for common Python (`3.10`–`3.13`), PyTorch (`2.8`–`2.13` on CUDA 12, `2.9`–`2.14` on CUDA 13), and Linux (`x86_64` and `aarch64`) combinations are published on [GitHub Releases (`v0.5.0`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) and fetched automatically during install:
+Prebuilt wheels for common Python (`3.10`–`3.13`), PyTorch (`2.8`–`2.13` on CUDA 12, `2.9`–`2.14` on CUDA 13), and Linux (`x86_64` and `aarch64`) combinations are published on [GitHub Releases (`v0.5.1`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1) and fetched automatically during install:
 
 ```bash
 pip install --no-build-isolation flash-hadamard
@@ -22,11 +22,11 @@ pip install --no-build-isolation flash-hadamard
 
 ### Direct prebuilt wheel install
 
-If you prefer to install a prebuilt wheel directly (or are on a runtime-only environment without the NVIDIA CUDA Toolkit / `nvcc`), pick the wheel matching your CUDA major version (`cu12` / `cu13`), PyTorch minor version, Python tag (`cp310`–`cp313`), and CPU architecture (`linux_x86_64` / `linux_aarch64`) from [GitHub Releases (`v0.5.0`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0):
+If you prefer to install a prebuilt wheel directly (or are on a runtime-only environment without the NVIDIA CUDA Toolkit / `nvcc`), pick the wheel matching your CUDA major version (`cu12` / `cu13`), PyTorch minor version, Python tag (`cp310`–`cp313`), and CPU architecture (`linux_x86_64` / `linux_aarch64`) from [GitHub Releases (`v0.5.1`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1):
 
 ```bash
 # Example: Linux x86_64, Python 3.12, PyTorch 2.12, CUDA 13
-pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.0/flash_hadamard-0.5.0%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
+pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.1/flash_hadamard-0.5.1%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
 ```
 
 Wheel filenames follow the pattern `flash_hadamard-<version>+cu<12|13>torch<X.Y>cxx11abitrue-cp<XY>-cp<XY>-linux_<arch>.whl`, and every wheel ships all supported GPU architectures in one binary.

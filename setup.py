@@ -27,7 +27,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent
 PACKAGE_NAME = "flash-hadamard"
 DIST_NAME = "flash_hadamard"
-PACKAGE_VERSION = "0.5.0.post3"
+PACKAGE_VERSION = "0.5.1"
 # Post-releases (.postN) reuse prebuilt wheels from the underlying X.Y.Z GitHub Release.
 WHEEL_BASE_VERSION = re.sub(r"\.post\d+$", "", PACKAGE_VERSION)
 

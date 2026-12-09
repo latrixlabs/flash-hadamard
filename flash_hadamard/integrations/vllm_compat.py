@@ -32,15 +32,19 @@ def vllm_fused_add_rms_norm_fp8(
     weight: torch.Tensor,
     *,
     eps: float = 1e-6,
-    hadamard_block_size: int = 128,
+    hadamard_block_size: int = 0,
     group_size: int = 128,
     ue8m0_packed: bool = False,
     swizzle_128x4: bool = False,
     residual_in_place: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor] | tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """
-    Drop-in replacement for vLLM's fused_add_rms_norm + group FP8 quantization
-    with optional online Block-H128 outlier suppression.
+    Drop-in replacement for vLLM's fused_add_rms_norm + group FP8 quantization.
+
+    Rotation is opt-in (`hadamard_block_size=0` by default) so calling this
+    wrapper without pre-rotated downstream weights matches standard unrotated
+    FP8 quantization. Pass `hadamard_block_size=128` (or 16/32/64) when
+    downstream weights have been rotated offline to match.
     """
     if swizzle_128x4:
         scale_mode = "ue8m0_pow2"
@@ -67,25 +71,33 @@ def vllm_fused_add_rms_norm_fp8(
 
 def sglang_per_token_group_quant_fp8(
     x: torch.Tensor,
-    *,
     group_size: int = 128,
-    hadamard_block_size: int = 128,
-    column_major_scales: bool = True,
-    scale_tma_aligned: bool = True,
-    ue8m0: bool = False,
+    eps: float = 1e-10,
+    column_major_scales: bool = False,
+    scale_tma_aligned: bool = False,
+    scale_ue8m0: bool = False,
+    *,
+    hadamard_block_size: int = 0,
+    ue8m0: bool | None = None,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """
-    Drop-in replacement for SGLang / DeepGEMM `per_token_group_quant_fp8` with
-    optional online Block-Hadamard rotation.
+    Drop-in replacement for SGLang / DeepGEMM `per_token_group_quant_fp8`.
+
+    Matches SGLang's positional signature `(x, group_size=128, eps=1e-10,
+    column_major_scales=False, scale_tma_aligned=False, scale_ue8m0=False)` and
+    defaults to unrotated FP8 quantization (`hadamard_block_size=0`) so model
+    numerics are unchanged unless online rotation is explicitly opted into
+    (e.g. `hadamard_block_size=128` paired with offline-rotated weights).
     """
-    if ue8m0 and column_major_scales:
+    use_ue8m0 = bool(scale_ue8m0) if ue8m0 is None else bool(ue8m0)
+    if use_ue8m0 and column_major_scales and group_size == 128:
         scale_mode = "ue8m0_pow2"
         scale_layout = "deepgemm_ue8m0_packed"
-    elif column_major_scales and scale_tma_aligned:
-        scale_mode = "ue8m0_pow2" if ue8m0 else "fp32_exact"
+    elif column_major_scales:
+        scale_mode = "ue8m0_pow2" if use_ue8m0 else "fp32_exact"
         scale_layout = "deepgemm_mn_major"
     else:
-        scale_mode = "ue8m0_pow2" if ue8m0 else "fp32_exact"
+        scale_mode = "ue8m0_pow2" if use_ue8m0 else "fp32_exact"
         scale_layout = "row_major"
 
     return fh.rmsnorm_hadamard_fp8(
@@ -94,4 +106,5 @@ def sglang_per_token_group_quant_fp8(
         group_size=group_size,
         scale_mode=scale_mode,
         scale_layout=scale_layout,
+        eps=eps,
     )

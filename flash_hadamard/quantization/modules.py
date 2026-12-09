@@ -30,6 +30,7 @@ from flash_hadamard import (
     rmsnorm_hadamard_quant,
     swiglu_hadamard_transform,
 )
+from flash_hadamard.catalog import is_power_of_two, resolve_factor
 
 
 class HadamardRotation(nn.Module):
@@ -51,9 +52,17 @@ class HadamardRotation(nn.Module):
         self.dim = int(dim)
         self.catalog = catalog
         self.factor = factor
-        self.scale = (1.0 / math.sqrt(self.dim)) if scale is None else float(scale)
         self.transpose = bool(transpose)
         self.allow_pad = bool(allow_pad)
+        if scale is None:
+            if isinstance(catalog, str):
+                q, inner = resolve_factor(self.dim, catalog, factor=factor, allow_pad=self.allow_pad)
+                padded_dim = q * inner
+            else:
+                padded_dim = self.dim
+            self.scale = 1.0 / math.sqrt(padded_dim)
+        else:
+            self.scale = float(scale)
         if rademacher:
             gen = torch.Generator()
             if seed is not None:
@@ -64,7 +73,13 @@ class HadamardRotation(nn.Module):
             self.register_buffer("signs", None)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        if self.signs is not None and self.catalog == "sylvester" and not self.transpose:
+        if (
+            self.signs is not None
+            and self.catalog == "sylvester"
+            and (self.factor is None or self.factor == 1)
+            and not self.transpose
+            and is_power_of_two(x.shape[-1])
+        ):
             return fused_hadamard_transform(x, signs=self.signs, scale=self.scale)
         inp = x * self.signs.to(x.dtype) if self.signs is not None else x
         return hadamard_transform(

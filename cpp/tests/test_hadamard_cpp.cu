@@ -204,6 +204,7 @@ static bool test_rmsnorm_deepgemm_and_mxfp4_policies() {
     CHECK_CUDA(cudaMalloc(&dw, hw.size() * 2));
     CHECK_CUDA(cudaMalloc(&dq, rows * dim));
     CHECK_CUDA(cudaMalloc(&dsc, ng * aligned_m * sizeof(float)));
+    CHECK_CUDA(cudaMemset(dsc, 0, ng * aligned_m * sizeof(float)));
     CHECK_CUDA(cudaMemcpy(dx, hx.data(), hx.size() * 2, cudaMemcpyHostToDevice));
     CHECK_CUDA(cudaMemcpy(dr, hr.data(), hr.size() * 2, cudaMemcpyHostToDevice));
     CHECK_CUDA(cudaMemcpy(dw, hw.data(), hw.size() * 2, cudaMemcpyHostToDevice));
@@ -490,6 +491,112 @@ bool test_moe_fused_hadamard_gather_swiglu() {
     return ok;
 }
 
+static bool test_fallback_edge_cases() {
+    // 1. portable_fallback dim=16 NVFP4 swizzled 128x4 (must be synccheck-clean with 32-lane warp masks!)
+    {
+        const int rows = 2, dim = 16;
+        std::vector<float> hx(rows * dim);
+        for (int i = 0; i < rows * dim; ++i) hx[i] = std::sin(0.3f * float(i));
+        float* dx = nullptr;
+        uint8_t *dq = nullptr, *ds = nullptr;
+        CHECK_CUDA(cudaMalloc(&dx, hx.size() * sizeof(float)));
+        CHECK_CUDA(cudaMalloc(&dq, rows * (dim / 2)));
+        CHECK_CUDA(cudaMalloc(&ds, 128 * 4));
+        CHECK_CUDA(cudaMemset(ds, 0, 128 * 4));
+        CHECK_CUDA(cudaMemcpy(dx, hx.data(), hx.size() * sizeof(float), cudaMemcpyHostToDevice));
+
+        fhad::FusedHadamardDesc d{};
+        d.x_ptr = dx; d.out_ptr = dq; d.scales_ptr = ds;
+        d.rows = rows; d.dim = dim; d.x_row_stride = dim; d.out_row_stride = dim / 2;
+        d.scale = 1.0f / std::sqrt(float(dim)); d.dtype = fhad::DType::FP32;
+        d.quant_mode = fhad::QuantMode::NVFP4; d.group_size = 16;
+        d.scale_mode = fhad::ScaleMode::NVFP4_FOUR_OVER_SIX_MSE;
+        d.scale_layout = fhad::ScaleLayout::BLACKWELL_SWIZZLED_128x4; d.global_scale = 1.0f;
+        CHECK_CUDA(fhad::launch_fused_hadamard(d, nullptr));
+        CHECK_CUDA(cudaDeviceSynchronize());
+        std::vector<uint8_t> hsc(128 * 4);
+        CHECK_CUDA(cudaMemcpy(hsc.data(), ds, hsc.size(), cudaMemcpyDeviceToHost));
+        CHECK_CUDA(cudaFree(dx)); CHECK_CUDA(cudaFree(dq)); CHECK_CUDA(cudaFree(ds));
+        int nz = 0;
+        for (auto v : hsc) nz += (v != 0);
+        if (nz != rows) {
+            std::printf("[FAIL] portable_fallback dim=16 nvfp4 swizzled nz=%d expected=%d\n", nz, rows);
+            return false;
+        }
+    }
+
+    // 2. portable_fallback dim=16384 FP8 gs=8192 (2 groups > 4096 chunk)
+    {
+        const int rows = 2, dim = 16384, gs = 8192;
+        std::vector<__nv_bfloat16> hx(rows * dim);
+        for (int i = 0; i < rows * dim; ++i) hx[i] = __float2bfloat16(std::cos(0.01f * float(i)));
+        __nv_bfloat16* dx = nullptr;
+        uint8_t *dq = nullptr, *ds = nullptr;
+        CHECK_CUDA(cudaMalloc(&dx, hx.size() * sizeof(__nv_bfloat16)));
+        CHECK_CUDA(cudaMalloc(&dq, rows * dim));
+        CHECK_CUDA(cudaMalloc(&ds, 128 * 4));
+        CHECK_CUDA(cudaMemset(ds, 0, 128 * 4));
+        CHECK_CUDA(cudaMemcpy(dx, hx.data(), hx.size() * sizeof(__nv_bfloat16), cudaMemcpyHostToDevice));
+
+        fhad::FusedHadamardDesc d{};
+        d.x_ptr = dx; d.out_ptr = dq; d.scales_ptr = ds;
+        d.rows = rows; d.dim = dim; d.x_row_stride = dim; d.out_row_stride = dim;
+        d.scale = 1.0f / std::sqrt(float(dim)); d.dtype = fhad::DType::BF16;
+        d.quant_mode = fhad::QuantMode::FP8_E4M3; d.group_size = gs;
+        d.scale_mode = fhad::ScaleMode::UE8M0_POW2;
+        d.scale_layout = fhad::ScaleLayout::BLACKWELL_SWIZZLED_128x4; d.global_scale = 1.0f;
+        CHECK_CUDA(fhad::launch_fused_hadamard(d, nullptr));
+        CHECK_CUDA(cudaDeviceSynchronize());
+        std::vector<uint8_t> hsc(128 * 4);
+        CHECK_CUDA(cudaMemcpy(hsc.data(), ds, hsc.size(), cudaMemcpyDeviceToHost));
+        CHECK_CUDA(cudaFree(dx)); CHECK_CUDA(cudaFree(dq)); CHECK_CUDA(cudaFree(ds));
+        int nz = 0;
+        for (auto v : hsc) nz += (v != 0);
+        if (nz != rows * (dim / gs)) {
+            std::printf("[FAIL] portable_fallback dim=16384 fp8 gs=8192 nz=%d expected=%d\n", nz, rows * (dim / gs));
+            return false;
+        }
+    }
+
+    // 3. rope_moe_fallback full-row dim=8192 (FP8 gs=8192 & FP32) + block=128 gs=8192
+    {
+        const int rows = 2, dim = 8192;
+        std::vector<__nv_bfloat16> hg(rows * dim);
+        for (int i = 0; i < rows * dim; ++i) hg[i] = __float2bfloat16(std::sin(0.02f * float(i)));
+        __nv_bfloat16* dg = nullptr;
+        uint8_t* dq = nullptr;
+        float* dsc = nullptr;
+        CHECK_CUDA(cudaMalloc(&dg, hg.size() * sizeof(__nv_bfloat16)));
+        CHECK_CUDA(cudaMalloc(&dq, rows * dim));
+        CHECK_CUDA(cudaMalloc(&dsc, rows * sizeof(float)));
+        CHECK_CUDA(cudaMemset(dsc, 0, rows * sizeof(float)));
+        CHECK_CUDA(cudaMemcpy(dg, hg.data(), hg.size() * sizeof(__nv_bfloat16), cudaMemcpyHostToDevice));
+
+        fhad::MoeFusedHadamardDesc d{};
+        d.gate_ptr = dg; d.out_ptr = dq; d.scales_ptr = dsc;
+        d.num_routed = rows; d.dim = dim; d.gate_row_stride = dim; d.out_row_stride = dim; d.scale_stride = 1;
+        d.hadamard_block_size = 0; d.group_size = dim; d.scale = 1.0f / std::sqrt(float(dim));
+        d.global_scale = 1.0f; d.dtype = fhad::DType::BF16;
+        d.quant_mode = fhad::QuantMode::FP8_E4M3; d.scale_mode = fhad::ScaleMode::FP32_EXACT;
+        d.scale_layout = fhad::ScaleLayout::ROW_MAJOR;
+        CHECK_CUDA(fhad::launch_moe_fused_hadamard(d, nullptr));
+        // Also test block=128 with wide group_size=8192 (> 4096)
+        d.hadamard_block_size = 128; d.scale = 1.0f / std::sqrt(128.0f);
+        CHECK_CUDA(fhad::launch_moe_fused_hadamard(d, nullptr));
+        CHECK_CUDA(cudaDeviceSynchronize());
+        std::vector<float> hsc(rows);
+        CHECK_CUDA(cudaMemcpy(hsc.data(), dsc, rows * sizeof(float), cudaMemcpyDeviceToHost));
+        CHECK_CUDA(cudaFree(dg)); CHECK_CUDA(cudaFree(dq)); CHECK_CUDA(cudaFree(dsc));
+        if (!(hsc[0] > 0.0f && hsc[1] > 0.0f)) {
+            std::printf("[FAIL] rope_moe_fallback dim=8192 scales=(%f, %f)\n", hsc[0], hsc[1]);
+            return false;
+        }
+    }
+
+    std::printf("[PASS] fallback edge cases (NVFP4 dim=16 synccheck, FP8 16K gs=8K, MoE dim=8K)\n");
+    return true;
+}
+
 int main() {
     bool ok = true;
     for (int d : {128, 1024, 4096, 16384, 32768, 65536}) ok &= test_pow2_fp32(d);
@@ -499,6 +606,7 @@ int main() {
     ok &= test_blackwell_swizzle_128x4();
     ok &= test_rope_hadamard_roundtrip_and_quant();
     ok &= test_moe_fused_hadamard_gather_swiglu();
+    ok &= test_fallback_edge_cases();
     std::printf("\nC++ standalone suite: %s\n", ok ? "ALL PASSED" : "FAILED");
     return ok ? 0 : 1;
 }

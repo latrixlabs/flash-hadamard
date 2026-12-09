@@ -52,6 +52,12 @@ def _load_manifest() -> dict[str, Any]:
     return _MANIFEST
 
 
+# Load the small catalog manifest eagerly so cold `torch.compile(fullgraph=True)`
+# calls never trace `Path.open()` inside `resolve_factor()`.
+if _MANIFEST_PATH.is_file():
+    _load_manifest()
+
+
 def _load_packed() -> dict[str, np.ndarray]:
     global _PACKED
     if _PACKED is None:
