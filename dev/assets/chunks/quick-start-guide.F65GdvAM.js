@@ -10,16 +10,16 @@ This guide installs flash-hadamard, checks that it found your GPU, and walks thr
 
 ## Install
 
-Install from PyPI (downloads a matching prebuilt wheel from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0) when available, or builds from source otherwise):
+Install from PyPI (downloads a matching prebuilt wheel from [GitHub Releases](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1) when available, or builds from source otherwise):
 
 \`\`\`bash
 pip install --no-build-isolation flash-hadamard
 \`\`\`
 
-Or install a matching prebuilt wheel directly from [GitHub Releases (\`v0.5.0\`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.0), for example on Linux \`x86_64\` with Python 3.12, PyTorch 2.12, and CUDA 13:
+Or install a matching prebuilt wheel directly from [GitHub Releases (\`v0.5.1\`)](https://github.com/latrixlabs/flash-hadamard/releases/tag/v0.5.1), for example on Linux \`x86_64\` with Python 3.12, PyTorch 2.12, and CUDA 13:
 
 \`\`\`bash
-pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.0/flash_hadamard-0.5.0%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
+pip install https://github.com/latrixlabs/flash-hadamard/releases/download/v0.5.1/flash_hadamard-0.5.1%2Bcu13torch2.12cxx11abitrue-cp312-cp312-linux_x86_64.whl
 \`\`\`
 
 To build from a local source checkout instead:
@@ -41,7 +41,7 @@ print(fh.__version__, fh.active_backend(), fh.compiled_archs())
 \`\`\`
 
 \`\`\`text
-0.5.0 sm_90a ['sm_90a', 'common']
+0.5.1 sm_90a ['sm_90a', 'common']
 \`\`\`
 
 \`active_backend()\` is the kernel set selected for the current GPU, here a Hopper card. \`common\` is the portable fallback, which is always compiled in.
