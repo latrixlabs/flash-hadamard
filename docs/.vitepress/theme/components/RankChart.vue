@@ -28,15 +28,16 @@ const fmt = (v: number) => new Intl.NumberFormat('en-US', { minimumFractionDigit
 .lx-rank {
   margin: 24px 0;
   padding: 16px;
-  border: 1px solid var(--vp-c-divider);
+  border: 1px solid var(--lx-figure-rule);
   border-radius: var(--lx-radius);
 }
 
 .lx-rank__title {
   margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 540;
+  letter-spacing: -0.03em;
   color: var(--vp-c-text-1);
 }
 
@@ -49,7 +50,7 @@ const fmt = (v: number) => new Intl.NumberFormat('en-US', { minimumFractionDigit
 
 ol {
   display: grid;
-  grid-template-columns: minmax(160px, max-content) minmax(80px, 1fr) max-content;
+  grid-template-columns: minmax(0, max-content) minmax(50px, 1fr) max-content;
   gap: 10px 16px;
   align-items: center;
   margin: 16px 0 0;
@@ -94,6 +95,8 @@ li {
   color: var(--vp-c-text-1);
 }
 
-.tone-blue { --tone: var(--lx-blue-1); }
-.tone-orange { --tone: var(--lx-orange-1); }
+.tone-blue { --tone: var(--lx-computation); }
+.track .tone-orange {
+  background: conic-gradient(var(--lx-computation) 25%, transparent 0 50%, var(--lx-computation) 0 75%, transparent 0) 0 0 / 4px 4px;
+}
 </style>

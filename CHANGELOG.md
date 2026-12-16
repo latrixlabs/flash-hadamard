@@ -2,6 +2,13 @@
 
 All notable changes to flash-hadamard are documented in this file.
 
+## [Unreleased]
+
+### Documentation
+
+- The README and documentation banner now illustrate the Hadamard matrix and its butterfly stages.
+- Benchmark figures use the documentation theme, with distinct series markers in the README comparison.
+
 ## [0.5.1] - 2026-12-09
 
 Full binary wheel release (rebuilding all prebuilt multi-architecture wheels with C++/CUDA, PyTorch custom-op, Python integration, packaging, and documentation fixes since `0.5.0`).
