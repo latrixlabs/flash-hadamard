@@ -21,7 +21,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onClick))
 <template>
   <dialog ref="dialog" class="lx-lightbox" @click="dialog?.close()">
     <figure>
-      <img :src="src" :alt="alt" />
+      <div class="lx-lightbox__viewport">
+        <img :src="src" :alt="alt" />
+      </div>
       <figcaption v-if="alt">{{ alt }}</figcaption>
     </figure>
     <button type="button" aria-label="Close">
@@ -62,11 +64,30 @@ figure {
   align-items: center;
 }
 
+.lx-lightbox__viewport {
+  max-width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--lx-radius);
+}
+
 img {
   max-width: 100%;
   max-height: calc(100vh - 120px);
   border-radius: var(--lx-radius);
-  background: #ffffff;
+  background: var(--vp-c-bg);
+  color-scheme: light;
+}
+
+.dark img { color-scheme: dark; }
+
+@media (max-width: 760px) {
+  .lx-lightbox { padding-inline: 12px; }
+  .lx-lightbox__viewport { cursor: grab; }
+  img {
+    max-width: none;
+    max-height: none;
+  }
 }
 
 figcaption {

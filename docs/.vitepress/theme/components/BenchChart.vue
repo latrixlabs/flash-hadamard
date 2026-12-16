@@ -112,7 +112,8 @@ const tipRight = computed(() => active.value >= spec.value.categories.length / 2
             <g v-for="(s, si) in spec.series" :key="s.name" :class="`tone-${s.tone}`">
               <path class="line" :d="paths[si]" />
               <template v-for="(v, i) in s.values" :key="i">
-                <circle v-if="v != null" class="dot" :cx="cx(i)" :cy="y(v)" :r="active === i ? 4 : 2.5" />
+                <rect v-if="v != null" class="dot" :x="cx(i) - (active === i ? 5 : 3)" :y="y(v) - (active === i ? 5 : 3)"
+                  :width="active === i ? 10 : 6" :height="active === i ? 10 : 6" />
               </template>
             </g>
           </template>
@@ -166,15 +167,16 @@ const tipRight = computed(() => active.value >= spec.value.categories.length / 2
 .lx-chart {
   margin: 24px 0;
   padding: 16px 16px 8px;
-  border: 1px solid var(--vp-c-divider);
+  border: 1px solid var(--lx-figure-rule);
   border-radius: var(--lx-radius);
 }
 
 .lx-chart__title {
   margin: 0;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 540;
+  letter-spacing: -0.03em;
   color: var(--vp-c-text-1);
 }
 
@@ -340,7 +342,7 @@ text {
   color: var(--vp-c-text-1);
 }
 
-.tone-blue { --tone: var(--lx-blue-1); }
+.tone-blue { --tone: var(--lx-computation); }
 .tone-orange { --tone: var(--lx-orange-1); }
 .tone-red { --tone: var(--lx-red-1); }
 .tone-green { --tone: var(--lx-green-1); }

@@ -16,13 +16,19 @@ from __future__ import annotations
 
 import argparse
 import json
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from brand import LIGHT, ROOT, themed_chart
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from matplotlib import font_manager
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -30,34 +36,60 @@ plt.rcParams.update({
     "axes.titlesize": 11.0,
     "axes.titleweight": "bold",
     "axes.labelsize": 10.0,
-    "axes.edgecolor": "#334155",
+    "axes.edgecolor": LIGHT.border,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.axisbelow": True,
+    "text.color": LIGHT.fg,
+    "axes.labelcolor": LIGHT.dim,
+    "xtick.color": LIGHT.dim,
+    "ytick.color": LIGHT.dim,
+    "axes.facecolor": LIGHT.bg,
+    "svg.hashsalt": "flash-hadamard",
     "axes.linewidth": 0.9,
     "axes.grid": True,
-    "grid.color": "#cbd5e1",
+    "grid.color": LIGHT.border,
     "grid.linestyle": "--",
     "grid.alpha": 0.55,
-    "legend.frameon": True,
+    "legend.frameon": False,
     "legend.facecolor": "#ffffff",
-    "legend.edgecolor": "#cbd5e1",
+    "legend.edgecolor": LIGHT.border,
+    "legend.fancybox": False,
     "legend.fontsize": 8.4,
     "figure.facecolor": "#ffffff",
     "savefig.facecolor": "#ffffff",
     "savefig.bbox": "tight",
 })
 
-C_FH = "#0f62fe"
-C_HC = "#f59e0b"
-C_DAO = "#dc2626"
-C_CLONE = "#1e293b"
-C_TEAL = "#0d9488"
-C_PURPLE = "#7c3aed"
-C_PINK = "#db2777"
-C_SLATE = "#475569"
+C_FH = LIGHT.ink
+C_HC = LIGHT.teal
+C_DAO = LIGHT.rose
+C_CLONE = LIGHT.dim
+C_TEAL = LIGHT.violet
+C_PURPLE = LIGHT.amber
+
+
+def load_fonts(folder: Path) -> None:
+    """Use the docs fonts when installed; Matplotlib needs uncompressed TTF instances."""
+    source = ROOT / 'docs/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2'
+    if not source.is_file():
+        return
+    for weight in (400, 700):
+        font = instantiateVariableFont(TTFont(source), {'wght': weight})
+        font.flavor = None
+        path = folder / f'Geist-{weight}.ttf'
+        font.save(path)
+        font_manager.fontManager.addfont(path)
+    plt.rcParams['font.family'] = [font_manager.FontProperties(fname=path).get_name(), 'DejaVu Sans']
 
 
 def save_fig(fig: plt.Figure, out_dir: Path, stem: str) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir / f"{stem}.svg")
+    path = out_dir / f"{stem}.svg"
+    fig.savefig(path, metadata={'Date': None})
+    source = path.read_text(encoding='utf-8')
+    chart = '\n'.join(line.rstrip() for line in source.splitlines()) + '\n'
+    path.write_text(themed_chart(chart, LIGHT), encoding='utf-8')
     fig.savefig(out_dir / f"{stem}.png", dpi=220)
     plt.close(fig)
 
@@ -147,7 +179,7 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
         ax_top.set_ylabel("Effective Bandwidth (GB/s)" if col == 0 else "")
         ymax = max(max(cl), max(fh), np.nanmax(hc)) * 1.20
         ax_top.set_ylim(0, ymax)
-        ax_top.legend(loc="lower right", fontsize=7.6)
+        ax_top.legend(loc="upper center", bbox_to_anchor=(.5, -.16), fontsize=8)
 
         r32 = oop_bf16[-1]
         if r32.get("vs_hadacore") and r32.get("vs_dao"):
@@ -158,7 +190,7 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
                 fontsize=7.6,
                 fontweight="bold",
                 color=C_FH,
-                arrowprops=dict(arrowstyle="->", color=C_FH, lw=1.1),
+                arrowprops={"arrowstyle": "->", "color": C_FH, "lw": 1.1},
             )
 
         # Bottom row: Cold-L2 In-Place BF16 & FP16 (2-Way: FH vs HadaCore)
@@ -173,7 +205,7 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
         ax_bot.plot(x, fh_ip_bf, marker="o", linewidth=2.4, markersize=5.2, color=C_FH, label="flash-hadamard BF16 (IP)")
         ax_bot.plot(x, fh_ip_fp, marker="o", linewidth=1.4, linestyle=":", markersize=4.0, color=C_TEAL, label="flash-hadamard FP16 (IP)")
         ax_bot.plot(x, hc_ip_bf, marker="s", linewidth=1.8, markersize=4.8, color=C_HC, label="Meta HadaCore BF16 (IP)")
-        ax_bot.plot(x, hc_ip_fp, marker="s", linewidth=1.3, linestyle=":", markersize=3.8, color="#b45309", label="Meta HadaCore FP16 (IP)")
+        ax_bot.plot(x, hc_ip_fp, marker="s", linewidth=1.3, linestyle=":", markersize=3.8, color=LIGHT.amber, label="Meta HadaCore FP16 (IP)")
 
         ax_bot.set_title(f"Cold-L2 In-Place (BF16 & FP16, {meta['case_bytes_mib']} MiB)")
         ax_bot.set_xticks(x)
@@ -182,7 +214,7 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
         ax_bot.set_ylabel("Effective Bandwidth (GB/s)" if col == 0 else "")
         ymax_ip = max(max(fh_ip_bf), max(fh_ip_fp), np.nanmax(hc_ip_bf)) * 1.20
         ax_bot.set_ylim(0, ymax_ip)
-        ax_bot.legend(loc="lower right", fontsize=7.6)
+        ax_bot.legend(loc="upper center", bbox_to_anchor=(.5, -.24), fontsize=8, ncol=2)
 
         ip32 = ip_bf16[-1]
         if ip32.get("vs_hadacore") and ip32["vs_hadacore"] >= 1.05:
@@ -193,7 +225,7 @@ def plot_prefill_grid(datasets: list[dict[str, Any]], out_dir: Path, stem: str, 
                 fontsize=7.6,
                 fontweight="bold",
                 color=C_FH,
-                arrowprops=dict(arrowstyle="->", color=C_FH, lw=1.1),
+                arrowprops={"arrowstyle": "->", "color": C_FH, "lw": 1.1},
             )
 
     title = (
@@ -252,7 +284,7 @@ def plot_decode_and_kron(datasets: list[dict[str, Any]], out_dir: Path) -> None:
     ]
     xk = np.arange(len(kron_ids))
     wk = 0.76 / max(len(kron_sets), 1)
-    gpu_colors = [C_PURPLE, C_TEAL, C_HC, C_FH, C_PINK, C_SLATE]
+    gpu_colors = [C_PURPLE, C_TEAL, C_HC, C_FH, C_DAO, C_CLONE]
 
     for idx, d in enumerate(kron_sets):
         lookup = {r["id"]: r for r in d["track5_fp32_kron"]["kronecker"]}
@@ -317,7 +349,7 @@ def plot_fp64_accuracy(dataset: dict[str, Any], out_dir: Path) -> None:
         ax.set_xlabel("Hadamard Dimension (N)")
         ax.set_ylabel("Error vs. FP64 Oracle (log scale)")
         ax.set_title(title)
-        ax.legend(loc="lower right", fontsize=7.6, ncol=2)
+        ax.legend(loc="upper center", bbox_to_anchor=(.5, -.18), fontsize=8, ncol=2)
 
     fig.suptitle(
         f"Numerical Accuracy Audit ({short_gpu_label(dataset['meta'])}) — Identical Orthonormal Scale 1/√N",
@@ -356,4 +388,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    with tempfile.TemporaryDirectory() as font_dir:
+        load_fonts(Path(font_dir))
+        raise SystemExit(main())
